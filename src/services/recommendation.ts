@@ -13,6 +13,7 @@
 // API) nên khai báo hằng số ở đây.
 
 import { apiFetch, toQuery } from '@/services/apiClient';
+import { campusInfo } from '@/services/campus';
 import { decorFor } from '@/services/uiDerive';
 import type {
   RecoClub,
@@ -325,10 +326,19 @@ async function fetchRecoClubs(query: RecommendationQuery): Promise<
 export async function fetchRecoBase(
   query: RecommendationQuery = {},
 ): Promise<Pick<RecommendationResponse, 'campus' | 'hero' | 'quickActions' | 'events' | 'moreCta'>> {
-  const events = await fetchRecoEvents(query);
+  const [events, me] = await Promise.all([
+    fetchRecoEvents(query),
+    apiFetch<{ campusCode?: string | null }>('/api/users/me').catch(() => null),
+  ]);
+  const campus = campusInfo(me?.campusCode);
+  const hero: RecoHero = {
+    ...HERO,
+    eyebrow: campus.heroEyebrow,
+    description: campus.heroDescription,
+  };
   return {
-    campus: CAMPUS_FALLBACK,
-    hero: HERO,
+    campus: campus.display,
+    hero,
     quickActions: QUICK_ACTIONS,
     events: { filters: EVENT_FILTERS, items: events },
     moreCta: MORE_CTA,

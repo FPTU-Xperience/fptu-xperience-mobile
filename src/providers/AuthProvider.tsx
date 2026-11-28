@@ -20,6 +20,7 @@ import { loginWithEmail, loginWithGoogle, logout, refreshAccessToken } from '@/s
 import { fetchSelfProfile } from '@/services/profile';
 import { getAccessToken, setAuthFailureHandler, setRefreshHandler } from '@/services/apiClient';
 import type { AuthStatus, AuthUser, Session } from '@/types/auth';
+import type { UserSummary } from '@/types/api';
 
 type AuthContextValue = {
   status: AuthStatus;
@@ -97,7 +98,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = useCallback(async () => {
-    setStatus('loading');
+    // Không chuyển status toàn app sang `loading` trong lúc submit.
+    // RootNavigator sẽ unmount màn login khi status là loading, làm mất form
+    // nếu Google login thất bại hoặc người dùng hủy thao tác.
     setSessionExpired(false);
     try {
       const s = await loginWithGoogle();
@@ -119,7 +122,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
-    setStatus('loading');
+    // Giữ nguyên status `unauthenticated` trong lúc gọi API để login screen
+    // không bị RootNavigator unmount khi credentials sai.
     setSessionExpired(false);
     try {
       const s = await loginWithEmail(email, password);
@@ -161,14 +165,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-function toAuthUser(u: { fullName: string; email: string; id: number }): AuthUser {
+function campusLabel(code?: string | null): string {
+  const normalized = code?.trim().toUpperCase();
+  if (!normalized) return '';
+  const labels: Record<string, string> = {
+    HAN: 'HAN',
+    HCM: 'Hồ Chí Minh',
+    DAN: 'Đà Nẵng',
+    QNH: 'Quy Nhơn',
+    CTO: 'Cần Thơ',
+  };
+  return labels[normalized] ?? normalized;
+}
+
+function toAuthUser(u: Pick<UserSummary, 'fullName' | 'email' | 'id' | 'campusCode'>): AuthUser {
   const initials = u.fullName
     .split(' ')
     .filter(Boolean)
     .slice(0, 2)
     .map((s) => s[0]?.toUpperCase() ?? '')
     .join('');
-  return { id: String(u.id), name: u.fullName, initials, email: u.email, campus: '' };
+  return {
+    id: String(u.id),
+    name: u.fullName,
+    initials,
+    email: u.email,
+    campus: campusLabel(u.campusCode),
+  };
 }
 
 export function useAuth(): AuthContextValue {

@@ -15,6 +15,7 @@
 import { randomUUID } from 'expo-crypto';
 
 import { apiFetch, toQuery } from '@/services/apiClient';
+import { campusInfo } from '@/services/campus';
 import { initialsOf } from '@/services/uiDerive';
 import { isVersionConflict } from '@/services/profile-media';
 import type {
@@ -398,7 +399,7 @@ export async function fetchContributions(
  * tự `.catch` về null/[] để hồ sơ vẫn hiện được phần thông tin cơ bản thay vì
  * trắng toàn bộ khi radar/summary/clb/hồ sơ chuẩn chưa có dữ liệu.
  */
-export async function fetchProfile(campus = ''): Promise<ProfileFeed> {
+export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
   const [me, selfProfile, summary, radar, clubs] = await Promise.all([
     apiFetch<UserSummary>('/api/users/me'),
     fetchSelfProfile(),
@@ -408,6 +409,7 @@ export async function fetchProfile(campus = ''): Promise<ProfileFeed> {
   ]);
 
   const displayName = selfProfile?.profile.displayName || me.fullName || me.username;
+  const campus = campusInfo(me.campusCode);
   const user: ProfileUser = {
     name: displayName,
     initials: initialsOf(displayName),
@@ -415,8 +417,8 @@ export async function fetchProfile(campus = ''): Promise<ProfileFeed> {
     major: selfProfile?.academic.major ?? UNKNOWN,
     cohort: radar?.semesterCode ?? UNKNOWN,
     campusCode: me.campusCode ?? 'HAN',
-    university: 'FPTU Hà Nội',
-    campusName: 'Campus Hòa Lạc',
+    university: campus.university,
+    campusName: campus.name,
     bio: selfProfile?.profile.about ?? '',
     coverImageUrl: selfProfile?.profile.coverImageUrl ?? null,
     avatarUrl: selfProfile?.profile.avatarUrl ?? null,
@@ -465,7 +467,7 @@ export async function fetchProfile(campus = ''): Promise<ProfileFeed> {
   const clubsCount = clubs.length;
 
   return {
-    campus: campus || 'FPTU HÀ NỘI - HOLA',
+    campus: campusOverride || campus.display,
     user,
     stats,
     competency: deriveCompetency(radar),

@@ -80,7 +80,13 @@ export default function AppTopBar({ title }: Props) {
           </Pressable>
         )}
 
-        <View>
+        <Pressable
+          style={styles.notification}
+          onPress={() => router.navigate('/notifications' as never)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Mở thông báo"
+          accessibilityHint={unread > 0 ? `${unread} thông báo chưa đọc` : undefined}>
           <Bell size={22} color="#374151" />
           {unread > 0 ? (
             unread > 99 ? (
@@ -91,7 +97,7 @@ export default function AppTopBar({ title }: Props) {
               <View style={styles.dot} />
             )
           ) : null}
-        </View>
+        </Pressable>
 
         <Pressable
           style={styles.avatar}
@@ -139,6 +145,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: 12,
+  },
+  notification: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   scan: {
     width: 32,

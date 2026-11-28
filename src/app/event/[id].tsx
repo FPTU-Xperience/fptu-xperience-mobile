@@ -49,13 +49,18 @@ export default function EventDetailScreen() {
 
   // Tổng quan + tài nguyên + điểm danh: 3 request song song, lỗi cục bộ
   // (vd resources bị 403) không làm hỏng cả trang.
+  const [resourceError, setResourceError] = useState<string | null>(null);
   const { data, loading, error, hasError, retry } = useApiState(
     async () => {
       const base = await fetchActivityDetail(activityId);
       if (!base) return null;
 
+      setResourceError(null);
       const [resources, attendance] = await Promise.all([
-        fetchActivityResources(activityId).catch(() => ({ documents: [], media: [] })),
+        fetchActivityResources(activityId).catch((err: unknown) => {
+          setResourceError(getApiErrorMessage(err));
+          return { documents: [], media: [] };
+        }),
         fetchMyAttendance(activityId).catch(() => base.attendance),
       ]);
 
@@ -166,7 +171,7 @@ export default function EventDetailScreen() {
             <DetailTabs tabs={TABS} selected={tab} onSelect={setTab} />
 
             {tab === 'overview' && <OverviewTab detail={detail} />}
-            {tab === 'documents' && <DocumentsTab items={detail.documents} />}
+            {tab === 'documents' && <DocumentsTab items={detail.documents} error={resourceError} />}
             {tab === 'media' && <MediaTab items={detail.media} />}
 
             {/* Phân công: chưa có nguồn API cho student → hiện trạng thái

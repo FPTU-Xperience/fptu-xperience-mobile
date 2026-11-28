@@ -208,7 +208,9 @@ export async function fetchActivityResources(
   for (const r of gallery.items ?? []) {
     const kind = (r.kind ?? '').toUpperCase();
     if (kind === 'DOCUMENT' || kind === 'EMBED') {
-      documents.push({ id: r.id, name: r.title, meta: r.url });
+      if (r.url.trim()) {
+        documents.push({ id: r.id, name: r.title, url: r.url, provider: r.provider });
+      }
     } else if (kind === 'IMAGE' || kind === 'VIDEO') {
       media.push({
         id: r.id,

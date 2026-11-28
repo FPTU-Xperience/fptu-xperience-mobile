@@ -107,14 +107,30 @@ function toAttendedEvent(row: UserActivityHistoryItem): ScheduleEvent {
 const isUpper = (v: string | null | undefined, target: string) =>
   (v ?? '').trim().toUpperCase() === target;
 
-/** Row "đã tham gia": phiên đã kết thúc (endTime ≤ now) hoặc COMPLETED; loại CANCELLED. */
-function isPastRow(row: UserActivityHistoryItem, now: number): boolean {
+/**
+ * Chỉ coi row là "đã tham gia" khi activity-history có bằng chứng điểm danh
+ * của chính user. Việc activity đã COMPLETED hoặc endTime đã qua chỉ nói rằng
+ * buổi đã kết thúc, không nói user đã tham dự.
+ */
+function isAttendedRow(row: UserActivityHistoryItem): boolean {
   if (isUpper(row.activityStatus, 'CANCELLED') || isUpper(row.sessionStatus, 'CANCELLED')) return false;
-  const startMs = Date.parse(row.startTime);
-  const endMs = Date.parse(row.endTime);
-  if (!Number.isFinite(startMs)) return false;
-  const completed = isUpper(row.activityStatus, 'COMPLETED') || isUpper(row.sessionStatus, 'COMPLETED');
-  return Number.isFinite(endMs) && (endMs <= now || completed);
+
+  const attendanceStatus = (row.attendanceStatus ?? '').trim().toUpperCase();
+  const verificationStatus = (row.verificationStatus ?? '').trim().toUpperCase();
+  const hasAttendanceRecord = row.attendanceId !== null || Boolean(row.checkedInAt);
+  if (!hasAttendanceRecord) return false;
+
+  // Absent/revoked không phải là điểm danh hợp lệ. Pending cũng không được
+  // đưa vào tab đã tham gia cho tới khi backend xác nhận lượt điểm danh.
+  if (['ABSENT', 'REVOKED', 'CANCELLED', 'PENDING'].includes(attendanceStatus)) return false;
+  if (['REVOKED', 'CANCELLED', 'PENDING'].includes(verificationStatus)) return false;
+
+  // Backend dùng Present/Late cho attendance và VERIFIED cho lượt đã xác nhận.
+  // Chấp nhận một trong hai tín hiệu hợp lệ để tương thích các row legacy.
+  return (
+    ['PRESENT', 'LATE', 'ATTENDED'].includes(attendanceStatus) ||
+    verificationStatus === 'VERIFIED'
+  );
 }
 
 /**
@@ -123,7 +139,6 @@ function isPastRow(row: UserActivityHistoryItem, now: number): boolean {
  * activityId, tối đa ATTENDED_LIMIT.
  */
 async function fetchAttended(): Promise<ScheduleEvent[]> {
-  const now = Date.now();
   const all: UserActivityHistoryItem[] = [];
   let page = 1;
   let total = 1;
@@ -138,7 +153,7 @@ async function fetchAttended(): Promise<ScheduleEvent[]> {
 
   const seen = new Set<string>();
   return all
-    .filter((row) => isPastRow(row, now))
+    .filter(isAttendedRow)
     .sort((a, b) => Date.parse(b.startTime) - Date.parse(a.startTime))
     .filter((row) => {
       const key = String(row.activityId);

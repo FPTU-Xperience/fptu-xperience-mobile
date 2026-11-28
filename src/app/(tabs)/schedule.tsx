@@ -157,7 +157,7 @@ export default function ScheduleScreen() {
       {attendedCount > 0 ? (
         <View style={styles.list}>
           {(feed?.attended ?? []).map((e) => (
-            <ScheduleItem key={e.id} event={e} />
+            <ScheduleItem key={e.id} event={e} onPressDetail={openDetail} />
           ))}
         </View>
       ) : (

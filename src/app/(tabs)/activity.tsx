@@ -153,7 +153,14 @@ export default function ActivityScreen() {
     setRegistrationLoadingId(event.id);
     try {
       const result = await registerForActivity(event.id);
-      if (result.success) await loadRegistrationStatus();
+      if (result.success) {
+        await loadRegistrationStatus();
+        setRegistrationOverrides((current) => {
+          const next = { ...current };
+          delete next[event.id];
+          return next;
+        });
+      }
       Alert.alert(result.success ? 'Đăng ký thành công' : 'Đăng ký thất bại', result.message);
     } catch (err) {
       Alert.alert('Đăng ký thất bại', getApiErrorMessage(err));

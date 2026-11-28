@@ -40,7 +40,8 @@ export interface Assignment {
 export interface DocumentItem {
   id: string;
   name: string;
-  meta: string;
+  url: string;
+  provider: string;
 }
 
 export interface MediaItem {

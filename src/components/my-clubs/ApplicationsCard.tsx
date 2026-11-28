@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Card from '@/components/common/Card';
-import type { Application, ApplicationResult, ApplicationTabKey } from '@/types/myClubs';
+import type { Application, ApplicationResult, ApplicationTabKey, MyClub } from '@/types/myClubs';
 
 const RESULT: Record<ApplicationResult, { label: string; bg: string; color: string }> = {
   pending: { label: 'Chờ duyệt', bg: '#FFEDE0', color: '#C2410C' },
@@ -22,14 +22,28 @@ const initials = (name: string) =>
 
 type Props = {
   applications: Application[];
+  approvedClubs?: MyClub[];
   onFindClubs: () => void;
 };
 
-export default function ApplicationsCard({ applications, onFindClubs }: Props) {
+export default function ApplicationsCard({ applications, approvedClubs = [], onFindClubs }: Props) {
   const [tab, setTab] = useState<ApplicationTabKey>('pending');
 
   const pendingCount = applications.filter((a) => a.tab === 'pending').length;
+  const approvedApplications = applications.filter((a) => a.tab === 'approved');
+  const approvedClubIds = new Set(approvedClubs.map((club) => club.id));
   const items = applications.filter((a) => a.tab === tab);
+  const approvedItems = [
+    ...approvedClubIds,
+  ].map((clubId) => {
+    const club = approvedClubs.find((item) => item.id === clubId);
+    return club
+      ? { id: `membership-${club.id}`, clubName: club.name, appliedAt: '', result: 'approved' as const }
+      : null;
+  }).filter((item): item is { id: string; clubName: string; appliedAt: string; result: 'approved' } => item !== null);
+  const displayItems = tab === 'approved'
+    ? [...approvedItems, ...approvedApplications.filter((a) => !approvedClubIds.has(a.clubId))]
+    : items;
 
   const tabs: { key: ApplicationTabKey; label: string }[] = [
     { key: 'pending', label: `Chờ duyệt (${pendingCount})` },
@@ -56,7 +70,7 @@ export default function ApplicationsCard({ applications, onFindClubs }: Props) {
         })}
       </View>
 
-      {items.length === 0 ? (
+      {displayItems.length === 0 ? (
         <View style={styles.empty}>
           <View style={styles.emptyIcon}>
             <FileText size={22} color="#9CA3AF" />
@@ -73,7 +87,7 @@ export default function ApplicationsCard({ applications, onFindClubs }: Props) {
         </View>
       ) : (
         <View style={styles.list}>
-          {items.map((a) => {
+          {displayItems.map((a) => {
             const r = RESULT[a.result];
             return (
               <View key={a.id} style={styles.item}>
@@ -82,7 +96,7 @@ export default function ApplicationsCard({ applications, onFindClubs }: Props) {
                 </View>
                 <View style={styles.itemBody}>
                   <Text style={styles.itemName}>{a.clubName}</Text>
-                  <Text style={styles.itemDate}>Nộp ngày {a.appliedAt}</Text>
+                  <Text style={styles.itemDate}>{a.appliedAt ? `Nộp ngày ${a.appliedAt}` : 'Tư cách thành viên đang hoạt động'}</Text>
                 </View>
                 <View style={[styles.badge, { backgroundColor: r.bg }]}>
                   <Text style={[styles.badgeText, { color: r.color }]}>{r.label}</Text>

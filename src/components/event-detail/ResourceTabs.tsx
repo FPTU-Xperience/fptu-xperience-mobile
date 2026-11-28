@@ -1,13 +1,41 @@
 // components/event-detail/ResourceTabs.tsx
-import { FileText, ImageIcon, Play } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
+import { ExternalLink, FileText, ImageIcon, Play } from 'lucide-react-native';
+import { Linking, Pressable, StyleSheet, Text, View, Alert } from 'react-native';
 
 import Card from '@/components/common/Card';
 import type { DocumentItem, MediaItem } from '@/types/activityDetail';
 
 import EmptyBlock from './EmptyBlock';
 
-export function DocumentsTab({ items }: { items: DocumentItem[] }) {
+async function openDocument(item: DocumentItem): Promise<void> {
+  const url = item.url.trim();
+  if (!url) {
+    Alert.alert('Không thể mở tài liệu', 'Tài liệu này chưa có đường dẫn liên kết.');
+    return;
+  }
+
+  try {
+    const supported = await Linking.canOpenURL(url);
+    if (!supported) throw new Error('URL_NOT_SUPPORTED');
+    await Linking.openURL(url);
+  } catch {
+    Alert.alert('Không thể mở tài liệu', 'Vui lòng kiểm tra lại đường dẫn hoặc thử lại sau.');
+  }
+}
+
+export function DocumentsTab({ items, error }: { items: DocumentItem[]; error?: string | null }) {
+  if (error) {
+    return (
+      <View style={styles.empty}>
+        <EmptyBlock
+          icon={FileText}
+          title="Không tải được tài liệu"
+          description={error}
+        />
+      </View>
+    );
+  }
+
   if (items.length === 0) {
     return (
       <View style={styles.empty}>
@@ -24,7 +52,12 @@ export function DocumentsTab({ items }: { items: DocumentItem[] }) {
     <Card>
       <View style={styles.list}>
         {items.map((d) => (
-          <View key={d.id} style={styles.row}>
+          <Pressable
+            key={d.id}
+            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            onPress={() => void openDocument(d)}
+            accessibilityRole="link"
+            accessibilityLabel={`Mở tài liệu ${d.name}`}>
             <View style={styles.iconBox}>
               <FileText size={18} color="#F97316" />
             </View>
@@ -32,9 +65,12 @@ export function DocumentsTab({ items }: { items: DocumentItem[] }) {
               <Text style={styles.name} numberOfLines={1}>
                 {d.name}
               </Text>
-              <Text style={styles.meta}>{d.meta}</Text>
+              <Text style={styles.meta} numberOfLines={1}>
+                {d.provider || 'Liên kết tài liệu'}
+              </Text>
             </View>
-          </View>
+            <ExternalLink size={17} color="#F97316" />
+          </Pressable>
         ))}
       </View>
     </Card>
@@ -77,7 +113,8 @@ export function MediaTab({ items }: { items: MediaItem[] }) {
 const styles = StyleSheet.create({
   empty: { marginHorizontal: 16, marginTop: 16 },
   list: { gap: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 2 },
+  rowPressed: { opacity: 0.65 },
   iconBox: {
     width: 40,
     height: 40,

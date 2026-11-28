@@ -365,14 +365,22 @@ export interface ActivityResource {
   id: string;
   kind: string; // IMAGE | VIDEO | DOCUMENT | EMBED
   title: string;
-  visibility: string; // PUBLIC | CLUB_ONLY
+  visibility: string; // PUBLIC | CLUB
   url: string;
   provider: string;
   position: number;
 }
 
+export interface ActivityResourceCapabilities {
+  canManage: boolean;
+  canUpload: boolean;
+  supportedKinds: string[];
+  uploadStatus: string;
+}
+
 export interface ActivityResourceGallery {
   items: ActivityResource[];
+  resourceCapabilities: ActivityResourceCapabilities;
   availability: string; // AVAILABLE | UNAVAILABLE
 }
 
