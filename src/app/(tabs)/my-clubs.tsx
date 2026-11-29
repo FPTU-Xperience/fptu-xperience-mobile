@@ -44,7 +44,7 @@ export default function MyClubsScreen() {
     <ScreenLayout title="Đơn của tôi">
       {/* <MyClubsHeader onExplore={() => router.navigate('/allClubs')} /> */}
 
-        {hasError && error ? (
+        {/* {hasError && error ? (
           <ErrorState message={error} onRetry={retry} loading={loading} />
         ) : !feed ? (
           <ActivityIndicator color="#F97316" style={styles.loader} />
@@ -80,7 +80,7 @@ export default function MyClubsScreen() {
               onPressAll={() => router.navigate('/allClubs')}
             />
           </>
-        )}
+        )} */}
 
       <JoinForm
         visible={joinTarget !== null}

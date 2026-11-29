@@ -112,10 +112,6 @@ export default function ProfileScreen() {
 
   return (
     <ScreenLayout title="Profile">
-      <View style={styles.campus}>
-        <CampusLabel campus={feed?.campus} />
-      </View>
-
       {hasError && error ? (
         <ErrorState message={error} onRetry={retry} loading={loading} />
       ) : !feed ? (

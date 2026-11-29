@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Bell, ChevronLeft, RefreshCw } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ErrorState from '@/components/common/ErrorState';
 import { useApiState } from '@/hooks/useApiState';
@@ -25,19 +26,21 @@ export default function NotificationsScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={styles.header}>
-        <Pressable
-          style={styles.back}
-          onPress={() => router.back()}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Quay lại">
-          <ChevronLeft size={22} color="#374151" />
-          <Text style={styles.backText}>Quay lại</Text>
-        </Pressable>
-        <Text style={styles.title}>THÔNG BÁO</Text>
-        <View style={styles.headerSide} />
-      </View>
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <View style={styles.header}>
+          <Pressable
+            style={styles.back}
+            onPress={() => router.back()}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Quay lại">
+            <ChevronLeft size={22} color="#374151" />
+            <Text style={styles.backText}>Quay lại</Text>
+          </Pressable>
+          <Text style={styles.title}>THÔNG BÁO</Text>
+          <View style={styles.headerSide} />
+        </View>
+      </SafeAreaView>
 
       {hasError && error ? (
         <ErrorState message={error} onRetry={retry} loading={loading} />
@@ -83,6 +86,7 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F9FAFB' },
+  safe: { backgroundColor: '#fff' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
