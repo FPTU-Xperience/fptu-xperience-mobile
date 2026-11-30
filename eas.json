@@ -27,7 +27,8 @@
     "debugApk": {
       "distribution": "internal",
       "android": {
-        "buildType": "apk"
+        "buildType": "apk",
+        "gradleCommand": ":app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a"
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://clubreporthub.duckdns.org"
