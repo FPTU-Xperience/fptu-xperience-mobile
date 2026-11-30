@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ secrets.CLUBHUB_GOOGLE_CLIENT_ID }}
+      EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ secrets.MOBILE_GOOGLE_CLIENT_ID }}
       EXPO_PUBLIC_API_URL: ${{ inputs.api_base_url || vars.VITE_API_BASE_URL }}
       EXPO_PUBLIC_DEV_ACCESS_TOKEN: ${{ secrets.CLUBHUB_DEV_ACCESS_TOKEN }}
 
@@ -35,7 +35,7 @@ jobs:
           if [ -n "${EXPO_PUBLIC_GOOGLE_CLIENT_ID}" ]; then
             echo "EXPO_PUBLIC_GOOGLE_CLIENT_ID: present (length=${#EXPO_PUBLIC_GOOGLE_CLIENT_ID}, ends ...${EXPO_PUBLIC_GOOGLE_CLIENT_ID: -30})"
           else
-            echo "::error::EXPO_PUBLIC_GOOGLE_CLIENT_ID is EMPTY — secret CLUBHUB_GOOGLE_CLIENT_ID chưa được định nghĩa (repo/org settings → Secrets & variables → Actions). Build sẽ thiếu Google Sign-In."
+            echo "::error::EXPO_PUBLIC_GOOGLE_CLIENT_ID is EMPTY — secret MOBILE_GOOGLE_CLIENT_ID chưa được định nghĩa (repo/org settings → Secrets & variables → Actions). Build sẽ thiếu Google Sign-In."
             exit 1
           fi
 
