@@ -27,7 +27,6 @@
 // Yêu cầu build: development build / standalone APK (native code — không chạy được Expo Go).
 
 import type { OneTapResponse } from 'react-native-nitro-google-signin';
-import { addGoogleDebugEvent } from '@/services/googleDebug';
 
 type NitroGoogleSignInModule = typeof import('react-native-nitro-google-signin');
 
@@ -74,9 +73,6 @@ export async function promptGoogleSignIn(): Promise<string> {
   let response: OneTapResponse;
   try {
     response = await GoogleOneTapSignIn.signIn();
-    // DEBUG: ghi type response (success | noSavedCredentialFound | cancelled)
-    // để DebugPopup phân biệt One-Tap im lặng vs success mà thiếu token.
-    addGoogleDebugEvent('info', `One-Tap response: type=${response.type}${response.data ? `, user=${response.data.user.email ?? response.data.user.id}` : ''}`);
   } catch (e) {
     if (isErrorWithCode(e)) {
       if (e.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
@@ -109,11 +105,9 @@ export async function promptGoogleSignIn(): Promise<string> {
   // TÀI KHOẢN RÕ (explicit) qua presentExplicitSignIn(). Không xử lý bước
   // này → user bấm Google → "không hiện gì" → quay lại login (lỗi bạn gặp).
   if (!isSuccessResponse(response)) {
-    addGoogleDebugEvent('info', 'One-Tap im lặng (noSavedCredentialFound) → mở UI chọn tài khoản (explicit)');
     let explicit: OneTapResponse;
     try {
       explicit = await GoogleOneTapSignIn.presentExplicitSignIn();
-      addGoogleDebugEvent('info', `Explicit sign-in response: type=${explicit.type}${explicit.data ? `, user=${explicit.data.user.email ?? explicit.data.user.id}` : ''}`);
     } catch (e) {
       if (isErrorWithCode(e)) {
         throw new GoogleSignInFailure(e.message, e.code);
