@@ -2,8 +2,7 @@
 //
 // Nguồn dữ liệu thật cho luồng quét mã QR / điểm danh.
 //
-// LƯU Ý: service này được tạo ở Phase 3 nhưng `scan.tsx` CHƯA được nối
-// (màn vẫn dùng mockScan) — theo scope của phase.
+// Used by the scan screen; server validation determines attendance success.
 //
 // Luồng điểm danh thật (BE):
 //   1. QR chứa sessionId + challenge (challenge xoay mỗi 30s).
@@ -58,8 +57,9 @@ export async function submitCheckIn(
   sessionId: number,
   challenge: string,
   coords: Coordinates | null,
+  idempotencyKey: string,
 ): Promise<CheckInResult> {
-  if (!Number.isFinite(activityId) || !Number.isFinite(sessionId)) {
+  if (!Number.isSafeInteger(activityId) || activityId <= 0 || !Number.isSafeInteger(sessionId) || sessionId <= 0) {
     return { success: false, message: 'Hoạt động không hợp lệ.' };
   }
 
@@ -70,11 +70,11 @@ export async function submitCheckIn(
   const body = {
     sessionId,
     challenge: challenge.trim(),
-    location: coords
+    location: coords && coords.accuracy !== null && Number.isFinite(coords.accuracy) && coords.accuracy >= 0
       ? {
           latitude: coords.latitude,
           longitude: coords.longitude,
-          accuracyMeters: coords.accuracy ?? 0,
+          accuracyMeters: coords.accuracy,
         }
       : null,
   };
@@ -84,11 +84,11 @@ export async function submitCheckIn(
   // getApiErrorMessage.
   const result = await apiFetch<CheckInResponse>(
     `/api/activities/${activityId}/check-in`,
-    { method: 'POST', body },
+    { method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey } },
   );
 
   return {
-    success: true,
+    success: result.status === 'VERIFIED',
     message:
       result.status === 'VERIFIED'
         ? 'Đã ghi nhận điểm danh thành công.'

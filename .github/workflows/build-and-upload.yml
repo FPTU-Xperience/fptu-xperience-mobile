@@ -94,6 +94,7 @@ jobs:
         run: |
           npm run lint
           npx tsc --noEmit
+          node --experimental-strip-types --test tests/attendance-qr.test.mjs
 
       # Bản debugApk (non dev-client): NHÚNG JS bundle vào APK (EXPO_PUBLIC_*
       # được inline từ env của CI, gồm CLUBHUB_GOOGLE_CLIENT_ID) ⇒ cài lên máy
