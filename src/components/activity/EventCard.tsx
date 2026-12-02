@@ -138,17 +138,17 @@ export default function EventCard({
             style={[
               styles.registration,
               event.isRegistered && styles.registrationCancel,
-              registrationLoading && styles.registrationDisabled,
+              (registrationLoading || (!event.isRegistered && !event.canRegister)) && styles.registrationDisabled,
             ]}
             onPress={() => onRegistration(event)}
-            disabled={registrationLoading || (event.isRegistered && !event.canCancelRegistration)}>
+            disabled={registrationLoading || (event.isRegistered ? !event.canCancelRegistration : !event.canRegister)}>
             {registrationLoading ? <ActivityIndicator size="small" color="#fff" /> : null}
             <Text style={styles.registrationText}>
               {event.isRegistered
                 ? event.canCancelRegistration
                   ? 'Hủy đăng ký'
                   : 'Đã đăng ký'
-                : 'Tham gia ngay'}
+                : event.canRegister ? 'Tham gia ngay' : 'Chưa thể đăng ký'}
             </Text>
           </Pressable>
         ) : null}

@@ -3,6 +3,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Pressable,
   Alert,
   FlatList,
   RefreshControl,
@@ -146,7 +147,7 @@ export default function ActivityScreen() {
       ]);
       return;
     }
-    void register(event);
+    if (event.canRegister) void register(event);
   };
 
   const register = async (event: ActivityEvent) => {
@@ -221,6 +222,9 @@ export default function ActivityScreen() {
 
   return (
     <ListScreenLayout title="Hoạt động">
+      <Pressable accessibilityRole="button" onPress={() => router.push('/quests')} style={{ padding: 16 }}>
+        <Text style={{ color: '#C2410C', fontWeight: '700' }}>Nhiệm vụ cấp trường →</Text>
+      </Pressable>
       <FlatList
         data={displayedEvents}
         extraData={`${loading}-${registrationLoadingId}-${scheduleMap}`}

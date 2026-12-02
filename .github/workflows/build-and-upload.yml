@@ -30,7 +30,6 @@ jobs:
       #  khi cần dev menu / hot-reload.)
       EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ secrets.CLUBHUB_GOOGLE_CLIENT_ID }}
       EXPO_PUBLIC_API_URL: ${{ inputs.api_base_url || vars.VITE_API_BASE_URL }}
-      EXPO_PUBLIC_DEV_ACCESS_TOKEN: ${{ secrets.CLUBHUB_DEV_ACCESS_TOKEN }}
 
     steps:
       - name: Checkout repository
@@ -90,6 +89,11 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Validate mobile contracts
+        run: |
+          npm run lint
+          npx tsc --noEmit
 
       # Bản debugApk (non dev-client): NHÚNG JS bundle vào APK (EXPO_PUBLIC_*
       # được inline từ env của CI, gồm CLUBHUB_GOOGLE_CLIENT_ID) ⇒ cài lên máy

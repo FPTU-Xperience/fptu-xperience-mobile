@@ -6,6 +6,9 @@ export type FooterKind = 'attendees' | 'likes' | 'perk';
 export type FilterKey = 'all' | 'upcoming' | 'ongoing' | 'workshop';
 
 export interface ActivityEvent {
+  clubId: number;
+  canRegister: boolean;
+  isEligible: boolean;
   id: string;
   club: string;
   status: ActivityStatus;

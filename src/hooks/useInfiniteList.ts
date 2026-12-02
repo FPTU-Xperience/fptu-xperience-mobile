@@ -50,11 +50,14 @@ export function useInfiniteList<T, M = undefined>(
 
   // Luôn dùng bản mới nhất của hàm fetch và options mà không làm đổi callback
   const fetchRef = useRef(fetchPage);
-  fetchRef.current = fetchPage;
   const keyOfRef = useRef(options.keyOf);
-  keyOfRef.current = options.keyOf;
   const toMessageRef = useRef(options.getErrorMessage ?? defaultToMessage);
-  toMessageRef.current = options.getErrorMessage ?? defaultToMessage;
+
+  useEffect(() => {
+    fetchRef.current = fetchPage;
+    keyOfRef.current = options.keyOf;
+    toMessageRef.current = options.getErrorMessage ?? defaultToMessage;
+  });
 
   const loadFirst = useCallback(async (isRefresh = false) => {
     const id = ++requestId.current;
@@ -87,7 +90,9 @@ export function useInfiniteList<T, M = undefined>(
 
   // Tải lại từ đầu mỗi khi deps (từ khóa, bộ lọc...) đổi
   useEffect(() => {
-    loadFirst();
+    let active = true;
+    void Promise.resolve().then(() => { if (active) return loadFirst(); });
+    return () => { active = false; requestId.current++; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
