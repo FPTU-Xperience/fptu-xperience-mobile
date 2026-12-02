@@ -28,6 +28,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="profile/edit" />
         <Stack.Screen name="event/[id]" />
+        <Stack.Screen name="quests" />
         <Stack.Screen name="club/[id]" />
       </Stack.Protected>
 
