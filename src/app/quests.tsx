@@ -6,11 +6,13 @@ import { useApiState } from '@/hooks/useApiState';
 import { getApiErrorMessage } from '@/services/apiClient';
 import { actOnSchoolQuest, fetchSchoolQuests, type SchoolQuest, type QuestParticipation } from '@/services/quests';
 import ErrorState from '@/components/common/ErrorState';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const labels: Record<string, string> = { JOINED: 'Đang tham gia', READY_TO_COMPLETE: 'Đủ điều kiện xác nhận', COMPLETED: 'Đã hoàn thành',
   REQUIRES_REVALIDATION: 'Cần xác minh lại', UNAVAILABLE: 'Chưa tải được tiến độ xác minh' };
 export default function SchoolQuestsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { data, loading, error, retry } = useApiState(fetchSchoolQuests);
   const [busy, setBusy] = useState<string | null>(null);
   const lock = useRef(false), pending = useRef<{ fingerprint: string; key: string } | null>(null);
@@ -23,7 +25,7 @@ export default function SchoolQuestsScreen() {
     catch (issue) { Alert.alert('Chưa thể thực hiện', getApiErrorMessage(issue)); retry(); }
     finally { lock.current = false; setBusy(null); }
   };
-  return <ScrollView contentContainerStyle={styles.page}>
+  return <ScrollView contentContainerStyle={[styles.page, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 32 }]}>
     <Pressable onPress={() => router.back()}><Text style={styles.link}>← Quay lại</Text></Pressable>
     <Text style={styles.heading}>Nhiệm vụ cấp trường</Text>
     <Text>XP được ghi nhận từ đóng góp đã xác minh của hoạt động nguồn. Hoàn thành nhiệm vụ không cộng XP thêm lần nữa.</Text>
@@ -46,8 +48,8 @@ export default function SchoolQuestsScreen() {
       })}
   </ScrollView>;
 }
-const styles = StyleSheet.create({ page: { padding: 24, paddingTop: 64, gap: 16, backgroundColor: '#F8FAFC' },
-  heading: { fontSize: 26, fontWeight: '800' }, title: { fontSize: 18, fontWeight: '700' },
+const styles = StyleSheet.create({ page: { padding: 24, gap: 20, backgroundColor: '#F8FAFC' },
+  heading: { fontSize: 26, lineHeight: 34, fontWeight: '800' }, title: { fontSize: 18, lineHeight: 26, fontWeight: '700' },
   card: { padding: 20, backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', gap: 12 },
-  link: { color: '#C2410C', paddingVertical: 8 }, button: { padding: 14, backgroundColor: '#C2410C', borderRadius: 10 },
+  link: { color: '#C2410C', paddingVertical: 12, minHeight: 44 }, button: { padding: 14, minHeight: 48, justifyContent: 'center', backgroundColor: '#C2410C', borderRadius: 10 },
   buttonText: { color: '#fff', fontWeight: '700' }, disabled: { backgroundColor: '#64748B' } });
