@@ -1,5 +1,5 @@
 // components/discover/HeroCard.tsx
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { RecoHero } from '@/types/recommendation';
 

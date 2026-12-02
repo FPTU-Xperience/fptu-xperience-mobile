@@ -222,7 +222,7 @@ export default function ActivityScreen() {
 
   return (
     <ListScreenLayout title="Hoạt động">
-      <Pressable accessibilityRole="button" onPress={() => router.push('/quests')} style={{ padding: 16 }}>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/quests' as never) } style={{ padding: 16 }}>
         <Text style={{ color: '#C2410C', fontWeight: '700' }}>Nhiệm vụ cấp trường →</Text>
       </Pressable>
       <FlatList

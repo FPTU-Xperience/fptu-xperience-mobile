@@ -2,7 +2,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import CampusLabel from './CampusLabel';
 
 type Props = {
   campus?: string;

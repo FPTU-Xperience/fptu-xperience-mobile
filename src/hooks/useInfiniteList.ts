@@ -92,7 +92,13 @@ export function useInfiniteList<T, M = undefined>(
   useEffect(() => {
     let active = true;
     void Promise.resolve().then(() => { if (active) return loadFirst(); });
-    return () => { active = false; requestId.current++; };
+    return () => {
+      active = false;
+      // Increment the request generation so an in-flight response is ignored.
+      // The ref is intentionally read at cleanup time, not treated as a node ref.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      requestId.current++;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 

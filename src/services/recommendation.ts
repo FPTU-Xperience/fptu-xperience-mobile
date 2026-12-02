@@ -35,7 +35,6 @@ import type {
   StudentActivityPage,
 } from '@/types/api';
 
-const CAMPUS_FALLBACK = 'FPTU HÀ NỘI - HOLA';
 // Số hoạt động gợi ý mỗi lần (endpoint giới hạn tối đa 6).
 const EVENT_LIMIT = 6;
 // Section "Câu lạc bộ dành cho bạn": pool lấy từ API gợi ý

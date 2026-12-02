@@ -1,12 +1,10 @@
 // app/(tabs)/my-clubs.tsx
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Share, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet } from 'react-native';
 
 import ApplicationsCard from '@/components/my-clubs/ApplicationsCard';
 import FeaturedClubs from '@/components/my-clubs/FeaturedClubs';
-import MyClubCard from '@/components/my-clubs/MyClubCard';
-import MyClubsHeader from '@/components/my-clubs/MyClubsHeader';
 import JoinForm from '@/components/club-detail/JoinForm';
 import ErrorState from '@/components/common/ErrorState';
 import ScreenLayout from '@/components/common/ScreenLayout';

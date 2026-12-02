@@ -1,5 +1,5 @@
 // components/event-detail/BottomActionBar.tsx
-import { ArrowRight, MessageCircle } from 'lucide-react-native';
+import { ArrowRight } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

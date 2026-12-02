@@ -3,8 +3,6 @@ import {
   ArrowUpRight,
   Building2,
   Clock,
-  Gift,
-  Heart,
   MapPin,
   Music,
   Users,
@@ -12,7 +10,6 @@ import {
 } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useTheme } from '@/hooks/use-theme';
 import type { ActivityEvent, ActivityStatus, VenueKind } from '@/types/activity';
 
 const STATUS_LABEL: Record<ActivityStatus, string> = {
@@ -39,30 +36,6 @@ type Props = {
   onRegistration?: (event: ActivityEvent) => void;
   registrationLoading?: boolean;
 };
-
-function Footer({ event, theme }: { event: ActivityEvent; theme: ReturnType<typeof useTheme> }) {
-  const { kind, label } = event.footer;
-
-  if (kind === 'attendees') {
-    return (
-      <View style={styles.footerLeft}>
-        <View style={styles.avatars}>
-          <View style={[styles.mini, { backgroundColor: '#DBEAFE' }]} />
-          <View style={[styles.mini, styles.miniOverlap, { backgroundColor: '#FDE68A' }]} />
-        </View>
-        <Text style={[styles.footerText, { color: theme.textSecondary }]}>{label}</Text>
-      </View>
-    );
-  }
-
-  const Icon = kind === 'likes' ? Heart : Gift;
-  return (
-    <View style={styles.footerLeft}>
-      <Icon size={14} color="#F97316" />
-      <Text style={[styles.footerText, { color: theme.textSecondary }]}>{label}</Text>
-    </View>
-  );
-}
 
 export default function EventCard({
   event,

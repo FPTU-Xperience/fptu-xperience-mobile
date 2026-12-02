@@ -1,7 +1,6 @@
 // components/explore/ClubCard.tsx
 import {
   ArrowUpRight,
-  Bookmark,
   CalendarDays,
   Megaphone,
   Music,

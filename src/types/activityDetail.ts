@@ -71,7 +71,6 @@ export interface ActivityDetail {
   canRegister: boolean;
   isEligible: boolean;
   id: string;
-  clubId: number;
   title: string;
   status: ActivityStatus;
   bannerColor: string;

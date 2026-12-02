@@ -1,6 +1,6 @@
 // components/common/ScreenLayout.tsx
 import type { ReactNode, RefObject } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 

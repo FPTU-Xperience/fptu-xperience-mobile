@@ -1,5 +1,5 @@
 // components/schedule/ScheduleItem.tsx
-import { Clock, MapPin } from 'lucide-react-native';
+import { Clock } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { ScheduleEvent, TicketStatus } from '@/types/schedule';

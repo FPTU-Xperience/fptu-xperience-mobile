@@ -71,9 +71,6 @@ const PILLAR_LABEL: Record<string, string> = {
   Entrepreneurship: '6. Khởi nghiệp',
 };
 
-/** Nhãn tiếng Việt cho trục "+1" (RealWorldWork). */
-const PLUS_ONE_LABEL = '7. Thực chiến';
-
 const UNKNOWN = '--';
 
 /**

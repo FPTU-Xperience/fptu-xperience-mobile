@@ -1,10 +1,8 @@
 // app/(tabs)/scan.tsx
 import { useFocusEffect, useRouter } from 'expo-router';
-import { CircleHelp } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking } from 'react-native';
 
-import CampusLabel from '@/components/common/CampusLabel';
 import ScreenLayout from '@/components/common/ScreenLayout';
 import LocationCard from '@/components/scan/LocationCard';
 import ScannerPanel from '@/components/scan/ScannerPanel';
@@ -32,7 +30,6 @@ export default function ScanScreen() {
   const location = useCurrentLocation(focused);
   const [place, setPlace] = useState<PlaceInfo | null>(null);
   const [busy, setBusy] = useState(false);
-  const [manualOpen, setManualOpen] = useState(false);
 
   const lat = location.status === 'synced' ? location.latitude : null;
   const lng = location.status === 'synced' ? location.longitude : null;
@@ -63,8 +60,6 @@ export default function ScanScreen() {
         : null;
 
     const result = await submitCheckIn(code, coords);
-    setManualOpen(false);
-
     Alert.alert(
       result.success ? 'Điểm danh thành công' : 'Điểm danh thất bại',
       result.message,
@@ -106,15 +101,3 @@ export default function ScanScreen() {
     </ScreenLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  campus: { paddingHorizontal: 16, paddingTop: 4 },
-  help: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 18,
-  },
-  helpText: { fontSize: 12, fontWeight: '700', color: '#C2410C' },
-});

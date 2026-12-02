@@ -1,5 +1,5 @@
 // components/event-detail/OverviewTab.tsx
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import Card from '@/components/common/Card';
 import type { ActivityDetail } from '@/types/activityDetail';

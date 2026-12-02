@@ -6,7 +6,6 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 
 import Card from '@/components/common/Card';
 import CardTitle from '@/components/common/CardTitle';
-import CampusLabel from '@/components/common/CampusLabel';
 import ErrorState from '@/components/common/ErrorState';
 import ScreenLayout from '@/components/common/ScreenLayout';
 import SegmentedControl from '@/components/common/SegmentedControl';

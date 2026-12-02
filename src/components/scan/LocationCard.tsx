@@ -1,5 +1,5 @@
 // components/scan/LocationCard.tsx
-import { Keyboard, LocateFixed, MapPin } from 'lucide-react-native';
+import { LocateFixed, MapPin } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { LocationState, PlaceInfo } from '@/types/scan';
