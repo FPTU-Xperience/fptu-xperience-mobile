@@ -67,6 +67,9 @@ export interface AttendanceInfo {
 }
 
 export interface ActivityDetail {
+  clubId: number;
+  canRegister: boolean;
+  isEligible: boolean;
   id: string;
   clubId: number;
   title: string;

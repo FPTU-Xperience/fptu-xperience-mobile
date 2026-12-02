@@ -90,7 +90,7 @@ export default function EventDetailScreen() {
   };
 
   const handleRegister = async () => {
-    if (!detail || registering || cancelling || registered) return;
+    if (!detail || registering || cancelling || registered || !detail.canRegister) return;
     setRegistering(true);
     try {
       const result = await registerForActivity(detail.id);
@@ -143,7 +143,7 @@ export default function EventDetailScreen() {
   const registerState: RegisterState = {
     registered,
     loading: registering,
-    disabled: detail?.status === 'ended',
+    disabled: detail?.status === 'ended' || (!registered && !detail?.canRegister),
     cancelling,
     canCancel,
   };
@@ -178,7 +178,7 @@ export default function EventDetailScreen() {
               onPressClub={handlePressClub}
             />
 
-            <DetailTabs tabs={TABS} selected={tab} onSelect={setTab} />
+            <DetailTabs tabs={detail.clubId === 0 ? TABS.filter((item) => !['assignments', 'recruitment'].includes(item.key)) : TABS} selected={tab} onSelect={setTab} />
 
             {tab === 'overview' && <OverviewTab detail={detail} />}
             {tab === 'documents' && <DocumentsTab items={detail.documents} error={resourceError} />}

@@ -70,6 +70,9 @@ function toActivityEvent(item: StudentActivityItem): ActivityEvent {
 
   return {
     id: String(item.id),
+    clubId: item.clubId,
+    canRegister: item.canRegister === true,
+    isEligible: item.isEligible === true,
     club: item.clubName || item.clubCode || 'CLB',
     status,
     // API không có category hữu ích → để 'hackathon' (không dùng để gate UI).
@@ -87,7 +90,7 @@ function toActivityEvent(item: StudentActivityItem): ActivityEvent {
     venue: { kind: 'pin', label: item.location || '' },
     footer: {
       kind: 'attendees',
-      label: item.isRegistered ? 'Bạn đã đăng ký' : 'Mở đăng ký',
+      label: item.isRegistered ? 'Bạn đã đăng ký' : item.canRegister ? 'Mở đăng ký' : 'Chưa thể đăng ký',
     },
     isRegistered: item.isRegistered,
     registrationVersion: item.registrationVersion ?? null,
@@ -151,6 +154,8 @@ export async function fetchActivityDetail(id: string): Promise<ActivityDetail | 
   return {
     id: String(item.id),
     clubId: item.clubId,
+    canRegister: item.canRegister === true,
+    isEligible: item.isEligible === true,
     title: item.title,
     status: toActivityStatus(item.status),
     bannerColor: decor.banner,
