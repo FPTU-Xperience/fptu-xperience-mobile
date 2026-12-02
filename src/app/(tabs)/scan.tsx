@@ -99,10 +99,10 @@ export default function ScanScreen() {
         onOpenSettings={() => Linking.openSettings()}
       />
 
-      <Pressable style={styles.help}>
+      {/* <Pressable style={styles.help}>
         <CircleHelp size={14} color="#C2410C" />
         <Text style={styles.helpText}>Cần hỗ trợ?</Text>
-      </Pressable>
+      </Pressable> */}
     </ScreenLayout>
   );
 }

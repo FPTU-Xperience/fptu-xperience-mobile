@@ -25,9 +25,9 @@ export default function ClubActionBar({ apply, onApply, onPressChat }: Props) {
 
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-      <Pressable style={styles.chat} onPress={onPressChat}>
+      {/* <Pressable style={styles.chat} onPress={onPressChat}>
         <MessageCircle size={20} color="#4B5563" />
-      </Pressable>
+      </Pressable> */}
 
       <Pressable
         style={[styles.button, inactive && styles.buttonOff]}

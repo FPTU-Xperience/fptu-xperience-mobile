@@ -45,9 +45,9 @@ export default function OverviewTab({ detail, onPressClub }: Props) {
         <Text style={styles.contactHeading}>Đầu mối liên hệ</Text>
         <Text style={styles.body}>{detail.contactNote}</Text>
 
-        <Pressable style={styles.outlineButton} onPress={onPressClub}>
+        {/* <Pressable style={styles.outlineButton} onPress={onPressClub}>
           <Text style={styles.outlineText}>Đến trang CLB</Text>
-        </Pressable>
+        </Pressable> */}
       </Card>
     </>
   );

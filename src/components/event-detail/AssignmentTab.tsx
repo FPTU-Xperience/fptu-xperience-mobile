@@ -11,6 +11,24 @@ type Props = {
   onReloadSession: () => void;
 };
 
+function formatAttendanceTime(checkedInAtUtc: string | null, date: string): string {
+  if (checkedInAtUtc) {
+    const value = new Date(checkedInAtUtc);
+    if (!Number.isNaN(value.getTime())) {
+      return value.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+    }
+  }
+  return date;
+}
+
+function formatAttendanceStatus(status: string): string {
+  const normalized = status.trim().toUpperCase();
+  if (normalized === 'PRESENT') return 'Đã có mặt';
+  if (normalized === 'LATE') return 'Đến muộn';
+  if (normalized === 'ABSENT') return 'Vắng mặt';
+  return status || 'Đã ghi nhận';
+}
+
 export default function AssignmentTab({ detail, onReloadSession }: Props) {
   return (
     <>
@@ -53,6 +71,19 @@ export default function AssignmentTab({ detail, onReloadSession }: Props) {
           <View style={styles.sessionBox}>
             <Text style={styles.sessionTitle}>Phiên tham gia của tôi</Text>
             <Text style={styles.sessionHint}>{detail.attendance.sessionHint}</Text>
+            {detail.attendance.items.map((item) => (
+              <View key={item.id} style={styles.attendanceRow}>
+                <View style={styles.attendanceRowBody}>
+                  <Text style={styles.attendanceSession}>
+                    {item.sessionId ? `Phiên ${item.sessionId}` : 'Phiên tham gia'}
+                  </Text>
+                  <Text style={styles.attendanceMeta}>
+                    {formatAttendanceTime(item.checkedInAtUtc, item.attendanceDate)}
+                  </Text>
+                </View>
+                <Text style={styles.attendanceStatus}>{formatAttendanceStatus(item.status)}</Text>
+              </View>
+            ))}
             <Pressable style={styles.reload} onPress={onReloadSession}>
               <Text style={styles.reloadText}>Tải lại phiên</Text>
             </Pressable>
@@ -113,6 +144,20 @@ const styles = StyleSheet.create({
   },
   sessionTitle: { fontSize: 12.5, fontWeight: '800', color: '#111827' },
   sessionHint: { fontSize: 11.5, lineHeight: 16, color: '#C2410C', marginTop: 4 },
+  attendanceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 10,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: '#F9FAFB',
+  },
+  attendanceRowBody: { flex: 1 },
+  attendanceSession: { fontSize: 12, fontWeight: '800', color: '#111827' },
+  attendanceMeta: { fontSize: 11, color: '#6B7280', marginTop: 2 },
+  attendanceStatus: { fontSize: 11, fontWeight: '700', color: '#15803D' },
   reload: {
     alignSelf: 'flex-start',
     marginTop: 10,

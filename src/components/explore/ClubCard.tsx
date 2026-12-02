@@ -45,9 +45,9 @@ export default function ClubCard({ club, onPressDetail, onPressBookmark }: Props
           <View style={styles.category}>
             <Text style={styles.categoryText}>{club.categoryLabel}</Text>
           </View>
-          <Pressable style={styles.bookmark} onPress={() => onPressBookmark?.(club)}>
+          {/* <Pressable style={styles.bookmark} onPress={() => onPressBookmark?.(club)}>
             <Bookmark size={16} color="#fff" />
-          </Pressable>
+          </Pressable> */}
         </View>
         <Text style={styles.quote}>“{club.quote}”</Text>
       </View>

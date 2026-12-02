@@ -1,6 +1,6 @@
 // app/(tabs)/schedule.tsx
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -54,6 +54,17 @@ export default function ScheduleScreen() {
     { keyOf: (e) => e.id, getErrorMessage: getApiErrorMessage },
   );
 
+  // Screen tab được giữ trong navigation stack. Khi quay lại từ màn chi tiết
+  // (ví dụ vừa đăng ký hoạt động), tải lại lịch để không cần kéo refresh thủ công.
+  // Bỏ qua lần focus đầu vì useInfiniteList đã tải dữ liệu khi mount.
+  const focusCount = useRef(0);
+  useFocusEffect(
+    useCallback(() => {
+      focusCount.current += 1;
+      if (focusCount.current > 1) refresh();
+    }, [refresh]),
+  );
+
   // Tab mặc định: có hoạt động "đang diễn ra" → về tab "Đang diễn ra",
   // không thì "Sắp tới". Tính dẫn xuất trong render (không dùng effect).
   const defaultTab: ScheduleTabKey = feed?.live.length ? 'live' : 'upcoming';
@@ -102,7 +113,7 @@ export default function ScheduleScreen() {
       ItemSeparatorComponent={Separator}
       ListHeaderComponent={
         upcoming.length > 0 ? (
-          <SectionHeader title="HOẠT ĐỘNG SẮP TỚI" right={`${feed?.total ?? 0} sự kiện`} />
+          <SectionHeader title="HOẠT ĐỘNG SẮP TỚI" right={`${upcomingCount} sự kiện`} />
         ) : undefined
       }
       ListEmptyComponent={

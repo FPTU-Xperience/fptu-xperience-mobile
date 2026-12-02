@@ -50,14 +50,25 @@ export interface MediaItem {
   kind: 'image' | 'video';
 }
 
+export interface AttendanceItem {
+  id: string;
+  sessionId: number | null;
+  attendanceDate: string;
+  checkedInAtUtc: string | null;
+  status: string;
+  verificationStatus: string;
+}
+
 export interface AttendanceInfo {
   count: number;
   emptyText: string;
   sessionHint: string;
+  items: AttendanceItem[];
 }
 
 export interface ActivityDetail {
   id: string;
+  clubId: number;
   title: string;
   status: ActivityStatus;
   bannerColor: string;

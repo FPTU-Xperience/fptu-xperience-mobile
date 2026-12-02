@@ -35,6 +35,7 @@ import {
   View,
 } from 'react-native';
 import { Check, X } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getApiErrorMessage } from '@/services/apiClient';
 import { joinClub } from '@/services/clubs';
@@ -76,6 +77,8 @@ export default function JoinForm({
   onClose,
   onSuccess,
 }: Props) {
+  const insets = useSafeAreaInsets();
+
   // Trạng thái form (mặc định — sẽ bị ghi đè bởi hồ sơ chuẩn khi tải xong).
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
@@ -239,7 +242,7 @@ export default function JoinForm({
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.sheetWrap}>
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
             <View style={styles.header}>
               <View style={styles.headerText}>
                 <Text style={styles.title}>Gia nhập {clubName}</Text>
@@ -477,7 +480,7 @@ export default function JoinForm({
               {submitError ? <Text style={styles.submitError}>{submitError}</Text> : null}
             </ScrollView>
 
-            <View style={styles.footer}>
+            <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 8) }]}>
               <Pressable style={styles.cancel} onPress={close} disabled={submitting}>
                 <Text style={styles.cancelText}>Hủy bỏ</Text>
               </Pressable>
@@ -528,8 +531,9 @@ function CheckOption({
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(17,24,39,0.45)', justifyContent: 'flex-end' },
   backdropTap: { flex: 1 },
-  sheetWrap: { maxHeight: '88%' },
+  sheetWrap: { height: '88%', maxHeight: '88%' },
   sheet: {
+    flex: 1,
     backgroundColor: '#fff',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -549,8 +553,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  body: { marginTop: 14 },
-  bodyContent: { paddingBottom: 8 },
+  body: { flex: 1, marginTop: 14 },
+  // Reserve space beyond the last control so it can scroll above the footer
+  // and Android's three-button navigation bar at every density.
+  bodyContent: { paddingBottom: 32 },
 
   profileLoading: {
     flexDirection: 'row',

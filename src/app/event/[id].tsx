@@ -84,6 +84,11 @@ export default function EventDetailScreen() {
     Share.share({ message: `${detail.title} – ${detail.timeSummary} tại ${detail.location}` });
   };
 
+  const handlePressClub = () => {
+    if (!detail || !Number.isFinite(detail.clubId)) return;
+    router.push({ pathname: '/club/[id]', params: { id: String(detail.clubId) } });
+  };
+
   const handleRegister = async () => {
     if (!detail || registering || cancelling || registered) return;
     setRegistering(true);
@@ -166,7 +171,12 @@ export default function EventDetailScreen() {
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}>
             <DetailHero title={detail.title} hubLabel={detail.hubLabel} color={detail.bannerColor} />
-            <DetailSummary detail={detail} register={registerState} onRegister={handleRegister} />
+            <DetailSummary
+              detail={detail}
+              register={registerState}
+              onRegister={handleRegister}
+              onPressClub={handlePressClub}
+            />
 
             <DetailTabs tabs={TABS} selected={tab} onSelect={setTab} />
 

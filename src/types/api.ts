@@ -363,7 +363,7 @@ export interface MyAttendancePage {
 /** GET /api/activities/{id}/resources */
 export interface ActivityResource {
   id: string;
-  kind: string; // IMAGE | VIDEO | DOCUMENT | EMBED
+  kind: string; // IMAGE | VIDEO | DOCUMENT | EMBED | LINK
   title: string;
   visibility: string; // PUBLIC | CLUB
   url: string;

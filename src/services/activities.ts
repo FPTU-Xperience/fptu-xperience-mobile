@@ -33,6 +33,7 @@ import type {
 import type {
   ActivityDetail,
   AttendanceInfo,
+  AttendanceItem,
   DocumentItem,
   MediaItem,
 } from '@/types/activityDetail';
@@ -149,6 +150,7 @@ export async function fetchActivityDetail(id: string): Promise<ActivityDetail | 
 
   return {
     id: String(item.id),
+    clubId: item.clubId,
     title: item.title,
     status: toActivityStatus(item.status),
     bannerColor: decor.banner,
@@ -177,6 +179,7 @@ export async function fetchActivityDetail(id: string): Promise<ActivityDetail | 
       count: 0,
       emptyText: 'Bạn chưa có lượt điểm danh trong hoạt động này.',
       sessionHint: 'Nguồn phiên chỉ dành cho người đã đăng ký và còn đủ điều kiện tham gia.',
+      items: [],
     },
     documents: [],
     media: [],
@@ -190,7 +193,7 @@ export async function fetchActivityDetail(id: string): Promise<ActivityDetail | 
 
 /**
  * GET /api/activities/{id}/resources → tách tài liệu và media.
- * `kind` của API: IMAGE | VIDEO | DOCUMENT | EMBED.
+ * `kind` của API: IMAGE | VIDEO | DOCUMENT | EMBED | LINK.
  */
 export async function fetchActivityResources(
   id: string,
@@ -207,7 +210,7 @@ export async function fetchActivityResources(
 
   for (const r of gallery.items ?? []) {
     const kind = (r.kind ?? '').toUpperCase();
-    if (kind === 'DOCUMENT' || kind === 'EMBED') {
+    if (kind === 'DOCUMENT' || kind === 'EMBED' || kind === 'LINK') {
       if (r.url.trim()) {
         documents.push({ id: r.id, name: r.title, url: r.url, provider: r.provider });
       }
@@ -231,6 +234,7 @@ export async function fetchMyAttendance(id: string): Promise<AttendanceInfo> {
       count: 0,
       emptyText: 'Bạn chưa có lượt điểm danh trong hoạt động này.',
       sessionHint: 'Nguồn phiên chỉ dành cho người đã đăng ký và còn đủ điều kiện tham gia.',
+      items: [],
     };
   }
 
@@ -238,13 +242,24 @@ export async function fetchMyAttendance(id: string): Promise<AttendanceInfo> {
     `/api/activities/${activityId}/my-attendance?page=1&pageSize=50`,
   );
 
+  const items: AttendanceItem[] = (page.items ?? []).map((item) => ({
+    id: String(item.id),
+    sessionId: item.sessionId ?? null,
+    attendanceDate: item.attendanceDate,
+    checkedInAtUtc: item.checkedInAtUtc ?? null,
+    status: item.status,
+    verificationStatus: item.verificationStatus,
+  }));
+  const count = page.total ?? items.length;
+
   return {
-    count: page.total ?? 0,
+    count,
     emptyText:
-      (page.total ?? 0) > 0
+      count > 0
         ? 'Danh sách lượt điểm danh của bạn trong hoạt động này.'
         : 'Bạn chưa có lượt điểm danh trong hoạt động này.',
     sessionHint: 'Nguồn phiên chỉ dành cho người đã đăng ký và còn đủ điều kiện tham gia.',
+    items,
   };
 }
 
