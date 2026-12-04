@@ -93,6 +93,8 @@ export default function RewardsSheet({ visible, onClose, inventory, onInventoryC
       });
       // Sở hữu mới (khung mở + "Đã đổi") — màn cha refetch inventory (prop).
       onInventoryChanged();
+      wallet.retry();
+      catalog.retry();
       setToast(`Đã đổi "${receipt.rewardLabel}".`);
     } catch (err) {
       setToast(getApiErrorMessage(err));

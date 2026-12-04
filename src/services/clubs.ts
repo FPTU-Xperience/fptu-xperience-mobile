@@ -11,10 +11,10 @@
 // Service trả về ĐÚNG kiểu UI trong `types/club.ts` + `types/clubDetail.ts`.
 // Field API không trả (màu banner, icon, quote…) sinh deterministic ở `uiDerive.ts`.
 
-import { apiFetch, toQuery } from '@/services/apiClient';
+import { apiFetch, currentSessionGeneration, toQuery } from '@/services/apiClient';
 import { decorFor, initialsOf } from '@/services/uiDerive';
 import type { Club, ClubFeed, ClubFilter, ClubFilterKey, ClubIconKind, ClubTag } from '@/types/club';
-import type { ClubDetail, ClubHighlight, ClubLeader, ClubUpcomingEvent } from '@/types/clubDetail';
+import type { ClubDetail, ClubLeader, ClubUpcomingEvent } from '@/types/clubDetail';
 import type {
   ClubCategory as ClubCategoryDto,
   ClubDetail as ClubDetailDto,
@@ -40,6 +40,9 @@ const UI_TO_BE_CATEGORY: Record<Exclude<ClubFilterKey, 'all'>, string> = {
   arts: 'ARTS',
   community: 'VOLUNTEER',
   academic: 'ACADEMIC',
+  sports: 'SPORTS',
+  business: 'BUSINESS',
+  other: 'OTHER',
 };
 
 /** code BE → key UI (để hiển thị chip lọc + gán vào Club.groups). */
@@ -49,8 +52,9 @@ function beCategoryToUiKey(category: string): ClubFilterKey {
   if (up === 'ARTS') return 'arts';
   if (up === 'ACADEMIC') return 'academic';
   if (up === 'VOLUNTEER') return 'community';
-  // SPORTS / BUSINESS / OTHER không có key tương ứng → gom vào community.
-  return 'community';
+  if (up === 'SPORTS') return 'sports';
+  if (up === 'BUSINESS') return 'business';
+  return 'other';
 }
 
 /** Nhãn danh mục hiển thị (tiếng Việt), fallback sang text gốc của BE. */
@@ -150,7 +154,7 @@ async function loadClubList(
   forceRefresh: boolean,
 ): Promise<Club[]> {
   const search = keyword.trim();
-  const key = JSON.stringify([search, filter, recruitingOnly]);
+  const key = JSON.stringify([currentSessionGeneration(), search, filter, recruitingOnly]);
 
   if (
     !forceRefresh &&
@@ -231,37 +235,13 @@ export async function fetchClubCategories(): Promise<ClubFilter[]> {
   }
 
   const filters: ClubFilter[] = [{ key: 'all', label: 'Tất cả' }];
-  for (const key of ['tech', 'community', 'academic', 'arts'] as const) {
+  for (const key of ['tech', 'community', 'academic', 'arts', 'sports', 'business', 'other'] as const) {
     const label = seen.get(key);
     if (label) filters.push({ key, label });
   }
 
   categoriesCache = { at: Date.now(), filters };
   return filters;
-}
-
-/** Chi tiết CLB → các highlight tĩnh dùng chung (UI cần 3 mục). */
-function buildHighlights(): ClubHighlight[] {
-  return [
-    {
-      no: '01',
-      title: 'Học từ trải nghiệm',
-      description:
-        'Thử sức trong các hoạt động và dự án có đầu ra cụ thể, gắn liền thực tế doanh nghiệp.',
-    },
-    {
-      no: '02',
-      title: 'Những người bạn đồng hành',
-      description:
-        'Kết nối với các thành viên tài năng cùng sở thích về công nghệ, đào tạo và phát triển.',
-    },
-    {
-      no: '03',
-      title: 'Ghi nhận từng đóng góp',
-      description:
-        'Lưu lại vai trò, sản phẩm thực chiến và được bảo chứng qua portfolio cá nhân.',
-    },
-  ];
 }
 
 /**
@@ -289,7 +269,7 @@ export async function fetchClubDetail(id: string): Promise<ClubDetail | null> {
     id: String(dto.id),
     name: dto.name,
     eyebrow: `FPTU XPERIENCE · ${dto.category ?? 'CỘNG ĐỒNG'}`,
-    tagline: dto.name,
+    tagline: dto.tagline?.trim() || '',
     slogan: quoteFrom(dto.description, dto.name),
     bannerColor: decor.banner,
     logoBg: decor.logoBg,
@@ -303,7 +283,9 @@ export async function fetchClubDetail(id: string): Promise<ClubDetail | null> {
     aboutHeading: 'Về câu lạc bộ',
     aboutText: dto.description ?? '',
     hashtags: [],
-    highlights: buildHighlights(),
+    rules: dto.rules?.trim() || '',
+    membershipRequirements: dto.membershipRequirements?.trim() || '',
+    links: [dto.websiteUrl, dto.socialUrl].filter((url): url is string => typeof url === 'string' && /^https:\/\//i.test(url)),
     meet: {
       schedule: dto.scheduleLabel ?? 'Chưa cập nhật lịch sinh hoạt',
       location: dto.locationLabel ?? null,

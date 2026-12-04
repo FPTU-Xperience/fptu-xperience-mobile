@@ -37,9 +37,9 @@ export interface CompetencyAxis {
 export interface Competency {
   quote: string;
   axes: CompetencyAxis[];
-  depth: number;
-  evenness: number;
-  factor: number;
+  depth: number | null;
+  evenness: number | null;
+  factor: number | null;
   note: string;
 }
 
@@ -59,6 +59,7 @@ export interface ProfileMenuItem {
 
 export interface Evidence {
   id: string;
+  legacy?: boolean;
   title: string;
   issuer: string;
   date: string;

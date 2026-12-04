@@ -50,6 +50,7 @@ module.exports = {
         }
       ],
       "expo-secure-store",
+      "expo-sharing",
       [
         "react-native-nitro-google-signin",
         {

@@ -93,23 +93,13 @@ export async function fetchSelfProfile(): Promise<SelfProfileResponse | null> {
  * Pattern reuse từ `myClubs.ts:classify` (lowercase/trim → 'approved').
  */
 export async function fetchApprovedClubs(): Promise<ProfileClub[]> {
-  try {
-    const memberships = await apiFetch<ClubMembershipResponse[]>('/api/clubs/me/memberships');
-    const isApproved = (status: string) =>
-      (status ?? '').trim().toLowerCase() === 'approved';
-
-    return (memberships ?? [])
-      .filter((m) => isApproved(m.status))
-      .map((m) => ({
-        id: String(m.clubId),
-        name: m.clubName,
-        field: m.clubCategory || 'CLB',
-        badge: (m.role || 'MEMBER').toUpperCase(),
-      }));
-  } catch {
-    // Không có quyền / chưa có membership → danh sách rỗng, UI hiện empty state.
-    return [];
-  }
+  const memberships = await apiFetch<ClubMembershipResponse[]>('/api/clubs/me/memberships');
+  return memberships.filter((m) => m.status.trim().toUpperCase() === 'APPROVED').map((m) => ({
+    id: String(m.clubId),
+    name: m.clubName,
+    field: m.clubCategory || 'CLB',
+    badge: (m.role || 'MEMBER').toUpperCase(),
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -215,58 +205,26 @@ function formatDecimal(value: number): string {
   return value.toFixed(1);
 }
 
-/**
- * Tính độ sâu / độ đều / hệ số từ 6 trục radar.
- *
- * - depth: trung bình điểm bão hòa (0-100)
- * - evenness: độ đều giữa các trục (0-1) — dùng hệ số biến thiên
- * - factor: hệ số nhân tổng hợp (0-1.2)
- */
+function authoritativeRadar(radar: StudentRadar | null, userId: number) {
+  if (!radar?.isAuthoritative || radar.studentId !== userId) return null;
+  const valid = (value: number, min: number, max: number) =>
+    Number.isFinite(value) && value >= min && value <= max;
+  return valid(radar.d, 0, 100) && valid(radar.j, 0, 1) &&
+    valid(radar.m, 1, 1.3) && valid(radar.eri, 0, 130) ? radar : null;
+}
+
 function deriveCompetency(radar: StudentRadar | null): Competency {
   const axes = (radar?.radarAxes ?? []).map((p: PillarRadarItem) => ({
     label: PILLAR_LABEL[p.pillar] ?? p.pillar,
     value: Math.round(p.saturatedScore),
   }));
-
-  const values = axes.map((a) => a.value);
-
-  if (values.length === 0) {
-    return {
-      quote: 'Hành trình của bạn không chỉ được đo bằng điểm số',
-      axes: [],
-      depth: 0,
-      evenness: 0,
-      factor: 0,
-      note: 'Chỉ số ERI được tính toán tự động dựa trên độ sâu, độ đều và tính xác thực của các minh chứng hoạt động đã tham gia.',
-    };
-  }
-
-  const depth = values.reduce((sum, v) => sum + v, 0) / values.length;
-
-  const mean = depth;
-  const variance =
-    values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / values.length;
-  const stdDev = Math.sqrt(variance);
-  // Độ đều = 1 khi tất cả trục bằng nhau, giảm dần khi phân tán rộng.
-  const evenness = mean > 0 ? Math.max(0, Math.min(1, 1 - stdDev / mean)) : 0;
-
-  // Hệ số: cân bằng giữa độ sâu và độ đều.
-  const factor = (depth / 100) * (0.6 + 0.4 * evenness);
-
-  // const plusOne = radar?.plusOne;
-  // const allAxes = plusOne
-  //   ? [...axes, { 
-  //     label: PLUS_ONE_LABEL, 
-  //     value: Math.round(plusOne.saturatedScore) }]
-  //   : axes;
-
   return {
     quote: 'Hành trình của bạn không chỉ được đo bằng điểm số',
-    axes: axes, //allAxes
-    depth: Math.round(depth),
-    evenness: Number(evenness.toFixed(2)),
-    factor: Number(factor.toFixed(2)),
-    note: 'Chỉ số ERI được tính toán tự động dựa trên độ sâu, độ đều và tính xác thực của các minh chứng hoạt động đã tham gia.',
+    axes,
+    depth: radar?.d ?? null,
+    evenness: radar?.j ?? null,
+    factor: radar?.m ?? null,
+    note: radar ? 'Chỉ số ERI được tính từ các trải nghiệm đã xác minh.' : 'Chưa tải được chỉ số đã xác minh. Hãy tải lại hồ sơ để thử lại.',
   };
 }
 
@@ -345,6 +303,7 @@ function mapContributionToEvidence(
 
   const evidence: Evidence = {
     id: item.id,
+    legacy: isLegacy,
     title: item.title,
     issuer: CONTRIBUTION_SOURCE_LABEL[source] ?? source,
     date: formatDate(item.occurredAt),
@@ -397,14 +356,15 @@ export async function fetchContributions(
  * trắng toàn bộ khi radar/summary/clb/hồ sơ chuẩn chưa có dữ liệu.
  */
 export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
-  const [me, selfProfile, summary, radar, clubs] = await Promise.all([
+  const [me, selfProfile, summary, rawRadar, clubs] = await Promise.all([
     apiFetch<UserSummary>('/api/users/me'),
     fetchSelfProfile(),
     apiFetch<ExperienceSummary>('/api/users/me/experience-summary').catch(() => null),
     apiFetch<StudentRadar>('/api/v1/declarations/me/radar').catch(() => null),
-    fetchApprovedClubs(),
+    fetchApprovedClubs().catch(() => null),
   ]);
 
+  const radar = authoritativeRadar(rawRadar, me.id);
   const displayName = selfProfile?.profile.displayName || me.fullName || me.username;
   const campus = campusInfo(me.campusCode);
   const user: ProfileUser = {
@@ -426,21 +386,21 @@ export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
     {
       id: 'eri',
       label: 'Chỉ số ERI',
-      value: formatDecimal(radar?.eri ?? 0),
+      value: radar ? formatDecimal(radar.eri) : '—',
       hint: `Xếp hạng Hola: ${radar?.profileTitle ?? UNKNOWN}`,
       iconKind: 'zap',
     },
     {
       id: 'xp',
       label: 'Xperience Point',
-      value: String(summary?.rawExperiencePoints ?? 0),
+      value: summary ? String(summary.rawExperiencePoints) : '—',
       hint: 'Điểm tích lũy trọn',
       iconKind: 'star',
     },
     {
       id: 'attendance',
       label: 'Lượt điểm danh',
-      value: String(summary?.verifiedAttendanceCount ?? 0),
+      value: summary ? String(summary.verifiedAttendanceCount) : '—',
       hint: 'Qua quét mã QR',
       iconKind: 'check',
     },
@@ -448,7 +408,7 @@ export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
       id: 'clubs',
       label: 'CLB tham gia',
       // Cùng nguồn với menu m1 (danh sách membership approved) → nhất quán.
-      value: String(clubs.length),
+      value: clubs ? String(clubs.length) : '—',
       hint: 'Đang sinh hoạt',
       iconKind: 'users',
     },
@@ -461,7 +421,7 @@ export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
       : (selfProfile?.profile.interests ?? []);
 
   // Số CLB trong menu theo danh sách membership thật (không phải summary).
-  const clubsCount = clubs.length;
+  const clubsCount = clubs?.length;
 
   return {
     campus: campusOverride || campus.display,
@@ -469,7 +429,7 @@ export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
     stats,
     competency: deriveCompetency(radar),
     skills,
-    clubs,
+    clubs: clubs ?? [],
     menu: [
       { id: 'm1', label: 'Câu lạc bộ của tôi', count: clubsCount, iconKind: 'flag' },
       { id: 'm2', label: 'Lịch học & Sự kiện đã lưu', iconKind: 'calendar' },

@@ -17,7 +17,6 @@ import ClubActionBar from '@/components/club-detail/ClubActionBar';
 import ClubHero from '@/components/club-detail/ClubHero';
 import ClubSummary from '@/components/club-detail/ClubSummary';
 import ClubTopBar from '@/components/club-detail/ClubTopBar';
-import HighlightsCard from '@/components/club-detail/HighlightsCard';
 import JoinForm from '@/components/club-detail/JoinForm';
 import LeadersCard from '@/components/club-detail/LeadersCard';
 import MeetCard from '@/components/club-detail/MeetCard';
@@ -57,6 +56,8 @@ export default function ClubDetailScreen() {
   if (prevClubId !== clubId) {
     setPrevClubId(clubId);
     setMembership('loading');
+    setApplied(false);
+    setJoinOpen(false);
   }
   useEffect(() => {
     let active = true;
@@ -132,7 +133,9 @@ export default function ClubDetailScreen() {
             />
             <ClubSummary club={club} />
             <AboutCard heading={club.aboutHeading} text={club.aboutText} hashtags={club.hashtags} />
-            <HighlightsCard items={club.highlights} />
+            <AboutCard heading="Nội quy CLB" text={club.rules || 'CLB chưa công bố nội quy.'} hashtags={[]} />
+            {club.membershipRequirements ? <AboutCard heading="Điều kiện tham gia" text={club.membershipRequirements} hashtags={[]} /> : null}
+            {club.links.map((url) => <Text key={url} style={styles.link} accessibilityRole="link" onPress={() => void Linking.openURL(url).catch(() => Alert.alert('Không mở được liên kết'))}>{url}</Text>)}
             <MeetCard info={club.meet} />
             <UpcomingEventsCard
               events={club.upcomingEvents}
@@ -170,5 +173,6 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F4F5FA' },
   content: { paddingBottom: 32 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  link: { marginHorizontal: 16, marginVertical: 6, color: '#C2410C', fontWeight: '600' },
   notFound: { fontSize: 14, color: '#6B7280' },
 });

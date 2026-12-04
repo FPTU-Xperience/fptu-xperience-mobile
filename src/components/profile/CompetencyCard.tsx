@@ -29,14 +29,14 @@ export default function CompetencyCard({ data }: Props) {
 
       {/* <Text style={styles.quote}>“{data.quote}”</Text> */}
 
-      <RadarChart axes={data.axes} />
+      {data.axes.length > 0 && <RadarChart axes={data.axes} />}
 
       <View style={styles.metrics}>
-        <Metric label="Độ sâu" value={`${data.depth} / 100`} />
+        <Metric label="Độ sâu" value={data.depth === null ? '—' : `${data.depth.toLocaleString('vi-VN')} / 100`} />
         <View style={styles.divider} />
-        <Metric label="Độ đều" value={`${data.evenness}%`} />
+        <Metric label="Độ đều" value={data.evenness === null ? '—' : `${(data.evenness * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`} />
         <View style={styles.divider} />
-        <Metric label="Hệ số thực" value={`×${data.factor.toFixed(1)}`} />
+        <Metric label="Hệ số thực" value={data.factor === null ? '—' : `×${data.factor.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}`} />
       </View>
 
       <Text style={styles.note}>{data.note}</Text>
