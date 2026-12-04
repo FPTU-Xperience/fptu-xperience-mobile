@@ -2,8 +2,7 @@
 //
 // HTTP client cho FPTU ClubHub API Gateway (EXPO_PUBLIC_API_URL).
 //
-// - Mọi request mặc định gắn `Authorization: Bearer <token>` (token runtime từ
-//   login, hoặc dev token từ .env nếu chưa đăng nhập).
+// - Mọi request xác thực sử dụng token của phiên hiện tại.
 // - Lỗi chuẩn hóa thành ApiError { status, code, errors } + thông điệp tiếng Việt.
 // - Auto-refresh: nhận 401 → gọi refreshHandler (services/auth.ts) để lấy access
 //   token mới rồi thử lại request 1 lần. Handler do AuthProvider đăng ký.
@@ -11,21 +10,26 @@
 const BASE_URL: string =
   (process.env.EXPO_PUBLIC_API_URL ?? 'https://clubreporthub.duckdns.org').replace(/\/+$/, '');
 
-/** Dev token lấy từ .env (fallback khi chưa login Google thật). */
-const DEV_ACCESS_TOKEN: string | null =
-  (process.env.EXPO_PUBLIC_DEV_ACCESS_TOKEN ?? '').trim() || null;
-
 /** Token runtime — đặt khi login Google thành công (auth.ts gọi setRuntimeToken). */
 let runtimeToken: string | null = null;
+let sessionGeneration = 0;
+
+export function beginSessionChange(): number {
+  runtimeToken = null;
+  return ++sessionGeneration;
+}
+
+export function currentSessionGeneration(): number {
+  return sessionGeneration;
+}
 
 /** Đăng nhập (auth.ts) gọi hàm này để gắn token thật; logout gọi `setRuntimeToken(null)`. */
 export function setRuntimeToken(token: string | null): void {
   runtimeToken = token;
 }
 
-/** Chọn token: runtime (login Google) > dev token (.env). */
 export function getAccessToken(): string | null {
-  return runtimeToken ?? DEV_ACCESS_TOKEN;
+  return runtimeToken;
 }
 
 export class ApiError extends Error {
@@ -60,6 +64,12 @@ export interface ApiFetchOptions {
    * `/api/auth/refresh` để tránh vòng lặp refresh vô hạn.
    */
   skipAuthRefresh?: boolean;
+  binary?: boolean;
+}
+
+export interface BinaryResponse {
+  bytes: ArrayBuffer;
+  mimeType: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -106,8 +116,9 @@ async function doFetch(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 20_000);
   try {
+    const multipart = opts.body instanceof FormData;
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
+      ...(multipart ? {} : { 'Content-Type': 'application/json' }),
       ...(opts.auth === false ? {} : { Authorization: `Bearer ${token}` }),
       ...opts.headers,
     };
@@ -115,8 +126,17 @@ async function doFetch(
       method: opts.method ?? 'GET',
       signal: controller.signal,
       headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      redirect: opts.binary ? 'error' : undefined,
+      body: multipart ? opts.body as FormData : opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
+
+    if (res.ok && opts.binary) {
+      const limit = 100 * 1024 * 1024;
+      if (Number(res.headers.get('content-length')) > limit) throw new Error('Tệp vượt quá giới hạn 100 MB.');
+      const bytes = await res.arrayBuffer();
+      if (bytes.byteLength > limit) throw new Error('Tệp vượt quá giới hạn 100 MB.');
+      return { ok: true, status: res.status, data: { bytes, mimeType: res.headers.get('content-type')?.split(';')[0] || '' } };
+    }
 
     let data: unknown = null;
     if (res.status !== 204) {
@@ -162,24 +182,36 @@ async function doFetch(
  */
 export async function apiFetch<T>(path: string, opts: ApiFetchOptions = {}): Promise<T> {
   const needsAuth = opts.auth !== false;
+  const generation = sessionGeneration;
+  const checkSession = () => {
+    if (needsAuth && generation !== sessionGeneration) {
+      throw new ApiError('Phiên đăng nhập đã thay đổi.', 401, 'SESSION_CHANGED', null);
+    }
+  };
   let token = needsAuth ? getAccessToken() : null;
   if (needsAuth && !token) {
-    // Chưa có dev token: ném lỗi rõ ràng để UI hiện hướng dẫn (không fake data)
-    throw new ApiError('CHưa cấu hình EXPO_PUBLIC_DEV_ACCESS_TOKEN trong .env', 401, 'MISSING_DEV_TOKEN', null);
+    throw new ApiError('Vui lòng đăng nhập để tiếp tục.', 401, 'UNAUTHORIZED', null);
   }
   // Access token sống 30 phút → hết hạn nhận 401. Refresh token sống 7 ngày,
   // BE ROTATE (token cũ bị revoke; refresh lại token cũ = "reuse" → revoke cả
   // family) ⇒ refreshHandler phải serialize, chỉ chạy 1 lần, trả kết quả cho
   // mọi request.
   let result = await doFetch(path, opts, token);
+  checkSession();
   let refreshed = false;
+  let expired = false;
 
   if (!result.ok && result.status === 401 && needsAuth && !opts.skipAuthRefresh && refreshHandler) {
-    const newToken = await refreshHandler();
+    const currentToken = getAccessToken();
+    const newToken = currentToken && currentToken !== token ? currentToken : await refreshHandler();
+    checkSession();
     if (newToken) {
       refreshed = true;
       token = newToken;
       result = await doFetch(path, opts, token);
+      checkSession();
+    } else {
+      expired = true;
     }
   }
 
@@ -196,7 +228,7 @@ export async function apiFetch<T>(path: string, opts: ApiFetchOptions = {}): Pro
     // phiên hết hạn thật → đưa user về màn login.
     // 401 sau khi refresh thành công vẫn lỗi → service downstream từ chối token;
     // không được logout vì có thể chỉ là quyền riêng của endpoint đó.
-    if (status === 401 && needsAuth && !refreshed) authFailureHandler?.();
+    if (status === 401 && expired && !refreshed) authFailureHandler?.();
     throw new ApiError(
       describeApiError(status, code, errBody?.message ?? null, errBody?.errors ?? null),
       status,
@@ -229,7 +261,6 @@ export function toQuery(params: Record<string, string | number | boolean | null 
 
 const API_ERROR_MESSAGES: Record<string, string> = {
   // Auth / session
-  MISSING_DEV_TOKEN: 'Chưa cấu hình token phát triển. Hãy đặt EXPO_PUBLIC_DEV_ACCESS_TOKEN trong .env.',
   // BE trả code lowercase cho endpoint đăng nhập
   // (src/Services/AuthService/Endpoints/EmailLoginEndpoints.cs → "invalid_credentials").
   // Tra cứu bảng này KHÔNG phân biệt hoa thường → key viết hoa vẫn khớp.

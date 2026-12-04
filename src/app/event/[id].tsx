@@ -1,7 +1,6 @@
 // app/event/[id].tsx
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Briefcase, Users } from 'lucide-react-native';
-  import { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import AssignmentTab from '@/components/event-detail/AssignmentTab';
@@ -10,7 +9,8 @@ import DetailHero from '@/components/event-detail/DetailHero';
 import DetailSummary from '@/components/event-detail/DetailSummary';
 import DetailTabs from '@/components/event-detail/DetailTabs';
 import DetailTopBar from '@/components/event-detail/DetailTopBar';
-import EmptyBlock from '@/components/event-detail/EmptyBlock';
+import ContestTab, { fetchContest } from '@/components/event-detail/ContestTab';
+import StaffingTab from '@/components/event-detail/StaffingTab';
 import OverviewTab from '@/components/event-detail/OverviewTab';
 import { DocumentsTab, MediaTab } from '@/components/event-detail/ResourceTabs';
 import ErrorState from '@/components/common/ErrorState';
@@ -35,6 +35,7 @@ const TABS: { key: DetailTabKey; label: string }[] = [
   { key: 'media', label: 'Media' },
   { key: 'assignments', label: 'Phân công' },
   { key: 'recruitment', label: 'Tuyển dụng' },
+  { key: 'attendance', label: 'Điểm danh' },
 ];
 
 export default function EventDetailScreen() {
@@ -70,6 +71,10 @@ export default function EventDetailScreen() {
   );
 
   const detail: ActivityDetail | null = data;
+  const contest = useApiState(() => detail ? fetchContest(detail.id) : Promise.resolve(null), [detail?.id]);
+  const tabs = TABS.filter((item) => detail?.clubId !== 0 || !['assignments', 'recruitment'].includes(item.key));
+  if (contest.data?.enabled) tabs.push({ key: 'contest', label: 'Bảng xếp hạng' });
+  const currentTab = tabs.some((item) => item.key === tab) ? tab : 'overview';
   // null = chưa có thao tác cục bộ; dùng trạng thái authoritative từ detail API.
   // Sau register/cancel, override ngay để UI phản hồi tức thì.
   const registered = registeredOverride ?? detail?.isRegistered ?? false;
@@ -85,7 +90,7 @@ export default function EventDetailScreen() {
   };
 
   const handlePressClub = () => {
-    if (!detail || !Number.isFinite(detail.clubId)) return;
+    if (!detail || !Number.isFinite(detail.clubId) || detail.clubId <= 0) return;
     router.push({ pathname: '/club/[id]', params: { id: String(detail.clubId) } });
   };
 
@@ -178,34 +183,15 @@ export default function EventDetailScreen() {
               onPressClub={handlePressClub}
             />
 
-            <DetailTabs tabs={detail.clubId === 0 ? TABS.filter((item) => !['assignments', 'recruitment'].includes(item.key)) : TABS} selected={tab} onSelect={setTab} />
+            <DetailTabs tabs={tabs} selected={currentTab} onSelect={setTab} />
 
-            {tab === 'overview' && <OverviewTab detail={detail} />}
-            {tab === 'documents' && <DocumentsTab items={detail.documents} error={resourceError} />}
-            {tab === 'media' && <MediaTab items={detail.media} />}
-
-            {/* Phân công: chưa có nguồn API cho student → hiện trạng thái
-                "đang cập nhật" thay vì bịa dữ liệu. Phần ĐIỂM DANH bên dưới
-                vẫn dùng dữ liệu thật từ /my-attendance. */}
-            {tab === 'assignments' && (
-              <>
-                <EmptyBlock
-                  icon={Briefcase}
-                  title="Phân công đang cập nhật"
-                  description="Danh sách phân công nhiệm vụ sẽ hiển thị tại đây khi CLB công bố."
-                />
-                <AssignmentTab detail={detail} onReloadSession={reload} />
-              </>
-            )}
-
-            {/* Tuyển dụng: chưa có nguồn API cho student. */}
-            {tab === 'recruitment' && (
-              <EmptyBlock
-                icon={Users}
-                title="Tuyển dụng đang cập nhật"
-                description="Thông tin tuyển dụng nhân sự sẽ hiển thị tại đây khi CLB công bố."
-              />
-            )}
+            {currentTab === 'overview' && <OverviewTab detail={detail} />}
+            {currentTab === 'overview' && contest.error && <ErrorState message="Không tải được thông tin bảng xếp hạng." onRetry={contest.retry} />}
+            {currentTab === 'documents' && <DocumentsTab items={detail.documents} error={resourceError} />}
+            {currentTab === 'media' && <MediaTab items={detail.media} error={resourceError} />}
+            {currentTab === 'contest' && contest.data?.enabled && <ContestTab contest={contest.data} />}
+            {currentTab === 'attendance' && <AssignmentTab detail={detail} onReloadSession={reload} />}
+            {(currentTab === 'assignments' || currentTab === 'recruitment') && <StaffingTab key={`${detail.id}:${currentTab}`} activityId={detail.id} mode={currentTab} />}
           </ScrollView>
 
           <BottomActionBar register={registerState} onRegister={handleRegister} onCancel={requestCancelConfirmation} />

@@ -86,6 +86,11 @@ export interface ClubPublicLeader {
  * cho manager/SA — UI dùng shape này, các field private là optional.
  */
 export interface ClubDetail {
+  tagline?: string;
+  rules?: string;
+  membershipRequirements?: string;
+  websiteUrl?: string;
+  socialUrl?: string;
   id: number;
   code: string;
   name: string;
@@ -362,6 +367,8 @@ export interface MyAttendancePage {
 
 /** GET /api/activities/{id}/resources */
 export interface ActivityResource {
+  mimeType?: string | null;
+  fileName?: string | null;
   id: string;
   kind: string; // IMAGE | VIDEO | DOCUMENT | EMBED | LINK
   title: string;

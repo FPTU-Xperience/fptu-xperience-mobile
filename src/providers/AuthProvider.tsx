@@ -1,10 +1,6 @@
 // providers/AuthProvider.tsx
 //
-// Provider phiên đăng nhập. Hỗ trợ 2 nguồn token (theo thứ tự ưu tiên):
-//  1. Session Google thật (SecureStore) — loginWithGoogle() (Phase 2)
-//  2. Dev token (.env EXPO_PUBLIC_DEV_ACCESS_TOKEN) — fallback khi chưa build APK Google
-//
-// Refresh/rotation là Phase 7. Đợt này: login + restore + logout cơ bản.
+// Phiên đăng nhập Google hoặc email, lưu bằng SecureStore.
 
 import {
   createContext,
@@ -17,7 +13,7 @@ import {
 } from 'react';
 
 import { loginWithEmail, loginWithGoogle, logout, refreshAccessToken } from '@/services/auth';
-import { getAccessToken, setAuthFailureHandler, setRefreshHandler } from '@/services/apiClient';
+import { setAuthFailureHandler, setRefreshHandler } from '@/services/apiClient';
 import type { AuthStatus, AuthUser, Session } from '@/types/auth';
 import type { UserSummary } from '@/types/api';
 
@@ -69,21 +65,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { restoreSession } = await import('@/services/auth');
       const restored = await restoreSession();
       if (cancelled) return;
-      // Có session (Google/email) HOẶC dev token → authenticated
-      const token = restored?.accessToken ?? getAccessToken();
-      if (token) {
-        setUser(
-          restored?.user
-            ? toAuthUser(restored.user)
-            : { id: 'dev', name: 'FPTU Student', initials: 'FS', email: 'student@fpt.edu.vn', campus: 'FPTU Hà Nội' },
-        );
+      if (restored) {
+        setUser(toAuthUser(restored.user));
         setSession(
           {
-            accessToken: token,
-            user: restored?.user ?? null,
-            expiresAt: restored ? Date.parse(restored.expiresAtUtc) : Number.MAX_SAFE_INTEGER,
+            accessToken: restored.accessToken,
+            user: restored.user,
+            expiresAt: Date.parse(restored.expiresAtUtc),
             // Giữ nguồn đăng nhập đã lưu; session cũ (trước khi có `source`) coi là google.
-            source: restored?.source ?? (restored ? 'google' : 'dev'),
+            source: restored.source ?? 'google',
           } as unknown as Session,
         );
         setStatus('authenticated');
@@ -101,51 +91,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // RootNavigator sẽ unmount màn login khi status là loading, làm mất form
     // nếu Google login thất bại hoặc người dùng hủy thao tác.
     setSessionExpired(false);
-    try {
-      const s = await loginWithGoogle();
-      setUser(toAuthUser(s.user));
-      setSession({
-        accessToken: s.accessToken,
-        user: s.user,
-        expiresAt: Date.parse(s.expiresAtUtc),
-        source: 'google',
-      } as unknown as Session);
-      setStatus('authenticated');
-    } catch (e) {
-      // Giữ nguyên trạng thái (unauthenticated nếu chưa có dev token) — nhưng
-      // PHẢI re-throw để UI (login.tsx) Alert được nguyên nhân thật (DEVELOPER_ERROR,
-      // SIGN_IN_CANCELLED, 403 NotAllowlisted...). Catch cũ nuốt lỗi → "không hiện gì".
-      setStatus(getAccessToken() ? 'authenticated' : 'unauthenticated');
-      throw e;
-    }
+    const s = await loginWithGoogle();
+    setUser(toAuthUser(s.user));
+    setSession({
+      accessToken: s.accessToken,
+      user: s.user,
+      expiresAt: Date.parse(s.expiresAtUtc),
+      source: 'google',
+    });
+    setStatus('authenticated');
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
     // Giữ nguyên status `unauthenticated` trong lúc gọi API để login screen
     // không bị RootNavigator unmount khi credentials sai.
     setSessionExpired(false);
-    try {
-      const s = await loginWithEmail(email, password);
-      setUser(toAuthUser(s.user));
-      setSession({
-        accessToken: s.accessToken,
-        user: s.user,
-        expiresAt: Date.parse(s.expiresAtUtc),
-        source: 'email',
-      } as unknown as Session);
-      setStatus('authenticated');
-    } catch (e) {
-      // Trả lỗi cho UI hiển thị (sai email/mật khẩu, tài khoản bị khoá, mạng...).
-      setStatus(getAccessToken() ? 'authenticated' : 'unauthenticated');
-      throw e;
-    }
+    const s = await loginWithEmail(email, password);
+    setUser(toAuthUser(s.user));
+    setSession({
+      accessToken: s.accessToken,
+      user: s.user,
+      expiresAt: Date.parse(s.expiresAtUtc),
+      source: 'email',
+    });
+    setStatus('authenticated');
   }, []);
 
   const signOut = useCallback(async () => {
-    await logout();
+    const pendingLogout = logout();
     setUser(null);
     setSession(null);
     setStatus('unauthenticated');
+    await pendingLogout;
   }, []);
 
   /** Đánh dấu phiên hết hạn và đưa user về màn login. */

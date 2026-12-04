@@ -215,16 +215,14 @@ export async function fetchActivityResources(
 
   for (const r of gallery.items ?? []) {
     const kind = (r.kind ?? '').toUpperCase();
+    const url = r.url?.trim();
+    if (!url) continue;
+    const mimeType = r.mimeType?.toLowerCase();
+    const file = { url, mimeType, fileName: r.fileName };
     if (kind === 'DOCUMENT' || kind === 'EMBED' || kind === 'LINK') {
-      if (r.url.trim()) {
-        documents.push({ id: r.id, name: r.title, url: r.url, provider: r.provider });
-      }
-    } else if (kind === 'IMAGE' || kind === 'VIDEO') {
-      media.push({
-        id: r.id,
-        title: r.title,
-        kind: kind === 'VIDEO' ? 'video' : 'image',
-      });
+      documents.push({ ...file, id: r.id, name: r.title, provider: r.provider });
+    } else if (kind === 'IMAGE' || kind === 'VIDEO' || kind === 'MEDIA') {
+      media.push({ ...file, id: r.id, title: r.title, kind: kind === 'VIDEO' || mimeType?.startsWith('video/') ? 'video' : 'image' });
     }
   }
 

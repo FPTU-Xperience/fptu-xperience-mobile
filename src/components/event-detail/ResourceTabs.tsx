@@ -1,26 +1,18 @@
 // components/event-detail/ResourceTabs.tsx
 import { ExternalLink, FileText, ImageIcon, Play } from 'lucide-react-native';
-import { Linking, Pressable, StyleSheet, Text, View, Alert } from 'react-native';
+import { Pressable, StyleSheet, Text, View, Alert } from 'react-native';
 
 import Card from '@/components/common/Card';
+import { getApiErrorMessage } from '@/services/apiClient';
+import { openResource } from '@/services/protectedFiles';
 import type { DocumentItem, MediaItem } from '@/types/activityDetail';
 
 import EmptyBlock from './EmptyBlock';
 
-async function openDocument(item: DocumentItem): Promise<void> {
-  const url = item.url.trim();
-  if (!url) {
-    Alert.alert('Không thể mở tài liệu', 'Tài liệu này chưa có đường dẫn liên kết.');
-    return;
-  }
-
-  try {
-    const supported = await Linking.canOpenURL(url);
-    if (!supported) throw new Error('URL_NOT_SUPPORTED');
-    await Linking.openURL(url);
-  } catch {
-    Alert.alert('Không thể mở tài liệu', 'Vui lòng kiểm tra lại đường dẫn hoặc thử lại sau.');
-  }
+async function openItem(item: DocumentItem | MediaItem) {
+  const title = 'name' in item ? item.name : item.title;
+  try { await openResource(item.url, title, item.fileName, item.mimeType); }
+  catch (issue) { Alert.alert('Không thể mở tài nguyên', getApiErrorMessage(issue)); }
 }
 
 export function DocumentsTab({ items, error }: { items: DocumentItem[]; error?: string | null }) {
@@ -55,7 +47,7 @@ export function DocumentsTab({ items, error }: { items: DocumentItem[]; error?: 
           <Pressable
             key={d.id}
             style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-            onPress={() => void openDocument(d)}
+            onPress={() => void openItem(d)}
             accessibilityRole="link"
             accessibilityLabel={`Mở tài liệu ${d.name}`}>
             <View style={styles.iconBox}>
@@ -77,7 +69,8 @@ export function DocumentsTab({ items, error }: { items: DocumentItem[]; error?: 
   );
 }
 
-export function MediaTab({ items }: { items: MediaItem[] }) {
+export function MediaTab({ items, error }: { items: MediaItem[]; error?: string | null }) {
+  if (error) return <EmptyBlock icon={ImageIcon} title="Không tải được media" description={error} />;
   if (items.length === 0) {
     return (
       <View style={styles.empty}>
@@ -94,7 +87,7 @@ export function MediaTab({ items }: { items: MediaItem[] }) {
     <Card>
       <View style={styles.grid}>
         {items.map((m) => (
-          <View key={m.id} style={styles.tile}>
+          <Pressable key={m.id} style={styles.tile} accessibilityRole="button" accessibilityLabel={`Mở ${m.title}`} onPress={() => void openItem(m)}>
             {m.kind === 'video' ? (
               <Play size={22} color="#6B7280" />
             ) : (
@@ -103,7 +96,7 @@ export function MediaTab({ items }: { items: MediaItem[] }) {
             <Text style={styles.tileText} numberOfLines={1}>
               {m.title}
             </Text>
-          </View>
+          </Pressable>
         ))}
       </View>
     </Card>

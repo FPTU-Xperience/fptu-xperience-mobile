@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { useApiState } from '@/hooks/useApiState';
@@ -12,8 +12,10 @@ const labels: Record<string, string> = { JOINED: 'Đang tham gia', READY_TO_COMP
   REQUIRES_REVALIDATION: 'Cần xác minh lại', UNAVAILABLE: 'Chưa tải được tiến độ xác minh' };
 export default function SchoolQuestsScreen() {
   const router = useRouter();
+  const { questId } = useLocalSearchParams<{ questId?: string }>();
   const insets = useSafeAreaInsets();
   const { data, loading, error, retry } = useApiState(fetchSchoolQuests);
+  const quests = data?.catalog.filter((quest) => !questId || quest.id === questId) ?? [];
   const [busy, setBusy] = useState<string | null>(null);
   const lock = useRef(false), pending = useRef<{ fingerprint: string; key: string } | null>(null);
   const act = async (quest: SchoolQuest, participation?: QuestParticipation) => {
@@ -28,10 +30,11 @@ export default function SchoolQuestsScreen() {
   return <ScrollView contentContainerStyle={[styles.page, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 32 }]}>
     <Pressable onPress={() => router.back()}><Text style={styles.link}>← Quay lại</Text></Pressable>
     <Text style={styles.heading}>Nhiệm vụ cấp trường</Text>
+    <Pressable onPress={() => router.push('/campus-rewards')}><Text style={styles.link}>Xem phần thưởng cấp trường →</Text></Pressable>
     <Text>XP được ghi nhận từ đóng góp đã xác minh của hoạt động nguồn. Hoàn thành nhiệm vụ không cộng XP thêm lần nữa.</Text>
     <Pressable onPress={retry} disabled={!!busy}><Text style={styles.link}>Tải lại tiến độ</Text></Pressable>
-    {loading ? <ActivityIndicator /> : error ? <ErrorState message={error} onRetry={retry} /> : !data?.catalog.length ? <Text>Chưa có nhiệm vụ khả dụng.</Text> :
-      data.catalog.map((quest) => {
+    {loading ? <ActivityIndicator /> : error ? <ErrorState message={error} onRetry={retry} /> : !data || !quests.length ? <Text>Chưa có nhiệm vụ khả dụng.</Text> :
+      quests.map((quest) => {
         const participation = data.mine.find((row) => row.questId === quest.id);
         const state = participation?.effectiveStatus || '';
         const actionable = participation ? state === 'READY_TO_COMPLETE' : quest.status === 'published' && (!quest.deadline || Date.parse(`${quest.deadline}T23:59:59+07:00`) > data.asOf);

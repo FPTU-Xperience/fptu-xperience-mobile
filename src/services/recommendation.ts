@@ -211,8 +211,8 @@ async function fetchRecoEvents(query: RecommendationQuery): Promise<RecoEvent[]>
         ? 'LIVE'
         : null;
 
-  // 1) Thử endpoint gợi ý.
-  try {
+  // Explicit search uses the searchable feed.
+  if (!query.keyword?.trim()) try {
     const params = toQuery({
       limit: EVENT_LIMIT,
       scope: 'PERIOD',

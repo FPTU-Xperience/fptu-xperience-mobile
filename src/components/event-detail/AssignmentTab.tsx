@@ -31,35 +31,6 @@ function formatAttendanceStatus(status: string): string {
 
 export default function AssignmentTab({ detail, onReloadSession }: Props) {
   return (
-    <>
-      {/* Phân công */}
-      <Card>
-        <Text style={styles.heading}>Phân công hoạt động</Text>
-        <Text style={styles.sub}>Theo dõi host, staff và phân việc gắn với từng action.</Text>
-        <Text style={styles.note}>{detail.assignmentsNote}</Text>
-
-        <View style={styles.list}>
-          {detail.assignments.map((a) => (
-            <View key={a.id} style={styles.person}>
-              <View style={[styles.avatar, { backgroundColor: a.avatarBg }]}>
-                <Text style={[styles.avatarText, { color: a.avatarColor }]}>{a.initials}</Text>
-              </View>
-              <View style={styles.personBody}>
-                <Text style={styles.personName}>{a.name}</Text>
-                <Text style={styles.personDuty}>
-                  <Text style={[styles.role, a.roleLabel === 'Host' && styles.roleHost]}>
-                    {a.roleLabel}
-                  </Text>
-                  {' · '}
-                  {a.duty}
-                </Text>
-              </View>
-            </View>
-          ))}
-        </View>
-      </Card>
-
-      {/* Điểm danh */}
       <Card>
         <CardTitle icon={QrCode} title="Điểm danh của tôi" />
         <Text style={styles.sub}>Lịch sử điểm danh của bạn trong hoạt động này.</Text>
@@ -90,7 +61,6 @@ export default function AssignmentTab({ detail, onReloadSession }: Props) {
           </View>
         </View>
       </Card>
-    </>
   );
 }
 

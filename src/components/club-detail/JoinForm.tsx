@@ -37,7 +37,7 @@ import {
 import { Check, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { getApiErrorMessage } from '@/services/apiClient';
+import { apiFetch, getApiErrorMessage } from '@/services/apiClient';
 import { joinClub } from '@/services/clubs';
 import { fetchSelfProfile } from '@/services/profile';
 import type { AuthUser } from '@/types/auth';
@@ -98,6 +98,7 @@ export default function JoinForm({
   // true = profile lần mở này đã tải xong (để indicator chạy). false khi form
   // vừa mở / bị đóng (reset) → indicator hiện tới khi fetch hoàn tất.
   const [profileResolved, setProfileResolved] = useState(false);
+  const [clubRules, setClubRules] = useState<{ rules?: string; membershipRequirements?: string } | null>(null);
 
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -114,6 +115,7 @@ export default function JoinForm({
     setAcceptedRules(false);
     setCommitted(false);
     setProfileResolved(false);
+    setClubRules(null);
     setFullName(user?.name ?? '');
     setDateOfBirth('');
     setInterests('');
@@ -135,6 +137,10 @@ export default function JoinForm({
   useEffect(() => {
     if (!visible) return;
     let active = true;
+    apiFetch<{ rules?: string; membershipRequirements?: string }>(`/api/clubs/${encodeURIComponent(clubId)}`).then(
+      (detail) => { if (active) setClubRules(detail); },
+      () => { if (active) setSubmitError('Không tải được nội quy CLB. Vui lòng đóng rồi mở lại mẫu đăng ký.'); },
+    );
     fetchSelfProfile()
       .then((profile) => {
         if (!active) return;
@@ -153,7 +159,7 @@ export default function JoinForm({
     };
     // `user` cố định trong phiên (AuthUser từ AuthProvider) — chỉ trigger khi
     // form mở/đóng.
-  }, [visible, user]);
+  }, [visible, user, clubId]);
 
   // Indicator "đang tải hồ sơ": form đang mở, chưa reset (mới mở), và fetch
   // của lần mở này chưa hoàn tất.
@@ -186,7 +192,7 @@ export default function JoinForm({
   };
 
   const submit = async () => {
-    if (submitting) return;
+    if (submitting || !clubRules) return;
     if (!validate()) return;
 
     setSubmitting(true);
@@ -458,14 +464,16 @@ export default function JoinForm({
                 maxLength={MAX_TEXT}
               />
 
-              {/* Consent — đồng bộ chữ với web */}
+              <Text style={styles.label}>Nội quy CLB</Text>
+              <Text>{clubRules ? clubRules.rules || 'CLB chưa công bố nội quy.' : 'Chưa tải được nội quy.'}</Text>
+              {clubRules?.membershipRequirements ? <Text>{clubRules.membershipRequirements}</Text> : null}
               <CheckOption
                 checked={acceptedRules}
                 onToggle={() => {
                   setAcceptedRules((v) => !v);
                   if (errors.consents) setErrors((e) => ({ ...e, consents: undefined }));
                 }}
-                label="Tôi đã đọc và đồng ý với Quy định câu lạc bộ."
+                label={clubRules?.rules ? "Tôi đã đọc và đồng ý với nội quy câu lạc bộ." : "Tôi đồng ý tuân thủ quy định của câu lạc bộ khi tham gia."}
               />
               <CheckOption
                 checked={committed}
@@ -487,7 +495,7 @@ export default function JoinForm({
               <Pressable
                 style={[styles.submit, submitting && styles.submitOff]}
                 onPress={submit}
-                disabled={submitting}>
+                disabled={submitting || !clubRules}>
                 {submitting ? (
                   <ActivityIndicator color="#fff" />
                 ) : (

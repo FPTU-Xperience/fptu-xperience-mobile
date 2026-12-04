@@ -51,7 +51,9 @@ export interface ClubDetail {
   aboutHeading: string;
   aboutText: string;
   hashtags: string[];
-  highlights: ClubHighlight[];
+  rules: string;
+  membershipRequirements: string;
+  links: string[];
   meet: ClubMeetInfo;
   upcomingEvents: ClubUpcomingEvent[];
   leaders: ClubLeader[];

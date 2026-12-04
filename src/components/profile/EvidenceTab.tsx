@@ -16,6 +16,7 @@
 // (mirror useEffect fetch ở scan.tsx).
 
 import { Award, ChevronDown, FileCheck2, Star } from 'lucide-react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -51,6 +52,7 @@ function statusChipStyle(status: string | undefined): { bg: string; fg: string }
 }
 
 export default function EvidenceTab() {
+  const router = useRouter();
   const [items, setItems] = useState<Evidence[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -98,6 +100,7 @@ export default function EvidenceTab() {
     setLoading(true); // hiện spinner trong lúc fetch lại (không thì flash empty)
     setReloadKey((k) => k + 1);
   }, []);
+  useFocusEffect(useCallback(() => { retry(); }, [retry]));
 
   // Load-more: nối page tiếp vào danh sách (khử trùng theo id phòng backend
   // trả lại item cũ khi dữ liệu thay đổi giữa 2 request).
@@ -136,6 +139,7 @@ export default function EvidenceTab() {
           ) : undefined
         }
       />
+      <Pressable accessibilityRole="button" onPress={() => router.push('/experience')}><Text style={styles.loadMoreText}>+ Tạo trải nghiệm tự khai</Text></Pressable>
 
       {hasError && error ? (
         <ErrorState message={error} onRetry={retry} loading={loading} />
@@ -147,7 +151,7 @@ export default function EvidenceTab() {
         <>
           <View style={styles.list}>
             {items.map((e) => (
-              <EvidenceRow key={e.id} evidence={e} />
+              <EvidenceRow key={e.id} evidence={e} onOpen={e.legacy ? undefined : () => router.push({ pathname: '/experience', params: { id: e.id } })} />
             ))}
           </View>
 
@@ -182,7 +186,7 @@ export default function EvidenceTab() {
 
 // ---------------------------------------------------------------------------
 
-function EvidenceRow({ evidence }: { evidence: Evidence }) {
+function EvidenceRow({ evidence, onOpen }: { evidence: Evidence; onOpen?: () => void }) {
   const status = evidence.status?.toUpperCase();
   const hasStatus = status !== undefined && status.length > 0;
   const chip = hasStatus ? statusChipStyle(evidence.status) : null;
@@ -192,7 +196,7 @@ function EvidenceRow({ evidence }: { evidence: Evidence }) {
   const showPoints = status === 'APPROVED' && evidence.rawPoints != null;
 
   return (
-    <View style={styles.item}>
+    <Pressable style={styles.item} disabled={!onOpen} onPress={onOpen} accessibilityRole={onOpen ? 'button' : undefined}>
       <View style={styles.itemIcon}>
         {showPoints ? (
           <Star size={16} color="#C2410C" />
@@ -224,7 +228,7 @@ function EvidenceRow({ evidence }: { evidence: Evidence }) {
           <Text style={styles.pointsUnit}>XP</Text>
         </View>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 

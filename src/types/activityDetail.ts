@@ -1,7 +1,7 @@
 // types/activityDetail.ts
 import type { ActivityStatus } from './activity';
 
-export type DetailTabKey = 'overview' | 'documents' | 'media' | 'assignments' | 'recruitment';
+export type DetailTabKey = 'overview' | 'documents' | 'media' | 'assignments' | 'recruitment' | 'contest' | 'attendance';
 
 export interface DetailDateTime {
   /** vd: "14:00:00" */
@@ -42,12 +42,17 @@ export interface DocumentItem {
   name: string;
   url: string;
   provider: string;
+  fileName?: string | null;
+  mimeType?: string | null;
 }
 
 export interface MediaItem {
   id: string;
   title: string;
   kind: 'image' | 'video';
+  url: string;
+  fileName?: string | null;
+  mimeType?: string | null;
 }
 
 export interface AttendanceItem {

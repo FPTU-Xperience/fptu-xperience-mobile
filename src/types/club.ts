@@ -1,5 +1,5 @@
 // types/club.ts
-export type ClubFilterKey = 'all' | 'academic' | 'tech' | 'community' | 'arts';
+export type ClubFilterKey = 'all' | 'academic' | 'tech' | 'community' | 'arts' | 'sports' | 'business' | 'other';
 export type ClubIconKind = 'presentation' | 'music' | 'megaphone';
 export type TagTone = 'neutral' | 'success' | 'warning';
 
