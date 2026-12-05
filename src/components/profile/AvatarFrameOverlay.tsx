@@ -7,6 +7,7 @@
 // `none` → không render gì. Dùng cho ProfileHero (88px) + preview modal.
 
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+import { Image } from 'expo-image';
 
 import { type FrameItem } from './avatarFrames';
 
@@ -17,6 +18,7 @@ type Props = {
 };
 
 export default function AvatarFrameOverlay({ frame, size }: Props) {
+  if (frame?.assetUrl) return <Image source={{ uri: frame.assetUrl }} style={{ width: size, height: size }} contentFit="contain" />;
   if (!frame || frame.id === 'none' || !frame.color) return null;
 
   const primary = frame.color;

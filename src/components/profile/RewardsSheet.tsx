@@ -28,7 +28,7 @@ import { useApiState } from '@/hooks/useApiState';
 import { getApiErrorMessage } from '@/services/apiClient';
 import { fetchApprovedClubs } from '@/services/profile';
 import {
-  fetchClubRewards,
+  fetchAllClubRewards,
   fetchClubWallet,
   grantLabels,
   redeemReward,
@@ -69,7 +69,7 @@ export default function RewardsSheet({ visible, onClose, inventory, onInventoryC
     [clubId],
   );
   const catalog = useApiState<ClubRewardCatalogPage | null>(
-    () => (clubId ? fetchClubRewards(clubId) : Promise.resolve(null)),
+    () => (clubId ? fetchAllClubRewards(clubId) : Promise.resolve(null)),
     [clubId],
   );
 

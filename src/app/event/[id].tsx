@@ -1,7 +1,9 @@
 // app/event/[id].tsx
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import ClubHubAction from '@/components/common/ClubHubAction';
+import { shareClubHub } from '@/services/clubHubLinks';
 
 import AssignmentTab from '@/components/event-detail/AssignmentTab';
 import BottomActionBar from '@/components/event-detail/BottomActionBar';
@@ -12,6 +14,7 @@ import DetailTopBar from '@/components/event-detail/DetailTopBar';
 import ContestTab, { fetchContest } from '@/components/event-detail/ContestTab';
 import StaffingTab from '@/components/event-detail/StaffingTab';
 import OverviewTab from '@/components/event-detail/OverviewTab';
+import RewardsTab from '@/components/event-detail/RewardsTab';
 import { DocumentsTab, MediaTab } from '@/components/event-detail/ResourceTabs';
 import ErrorState from '@/components/common/ErrorState';
 import { useApiState } from '@/hooks/useApiState';
@@ -31,6 +34,7 @@ import type {
 
 const TABS: { key: DetailTabKey; label: string }[] = [
   { key: 'overview', label: 'Tổng quan' },
+  { key: 'rewards', label: 'Phần thưởng' },
   { key: 'documents', label: 'Tài liệu' },
   { key: 'media', label: 'Media' },
   { key: 'assignments', label: 'Phân công' },
@@ -40,10 +44,10 @@ const TABS: { key: DetailTabKey; label: string }[] = [
 
 export default function EventDetailScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab: linkedTab } = useLocalSearchParams<{ id: string; tab?: string }>();
   const activityId = String(id ?? '');
 
-  const [tab, setTab] = useState<DetailTabKey>('overview');
+  const [tab, setTab] = useState<DetailTabKey>(linkedTab === 'attendance' ? 'attendance' : 'overview');
   const [registeredOverride, setRegisteredOverride] = useState<boolean | null>(null);
   const [registering, setRegistering] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -86,7 +90,7 @@ export default function EventDetailScreen() {
 
   const handleShare = () => {
     if (!detail) return;
-    Share.share({ message: `${detail.title} – ${detail.timeSummary} tại ${detail.location}` });
+    shareClubHub('activity', detail.id, detail.title);
   };
 
   const handlePressClub = () => {
@@ -185,12 +189,20 @@ export default function EventDetailScreen() {
 
             <DetailTabs tabs={tabs} selected={currentTab} onSelect={setTab} />
 
-            {currentTab === 'overview' && <OverviewTab detail={detail} />}
+            {currentTab === 'overview' && <>
+              <OverviewTab detail={detail} />
+              {detail.status === 'ended' && <ClubHubAction label="Tổng kết và phản hồi"
+                path={`/activity/${encodeURIComponent(detail.id)}?tab=recap`} />}
+            </>}
+            {currentTab === 'rewards' && <RewardsTab key={detail.id} activity={detail} contest={contest} />}
             {currentTab === 'overview' && contest.error && <ErrorState message="Không tải được thông tin bảng xếp hạng." onRetry={contest.retry} />}
             {currentTab === 'documents' && <DocumentsTab items={detail.documents} error={resourceError} />}
             {currentTab === 'media' && <MediaTab items={detail.media} error={resourceError} />}
             {currentTab === 'contest' && contest.data?.enabled && <ContestTab contest={contest.data} />}
-            {currentTab === 'attendance' && <AssignmentTab detail={detail} onReloadSession={reload} />}
+            {currentTab === 'attendance' && (
+              <AssignmentTab detail={detail} onReloadSession={reload}
+                onScan={registered ? () => router.push({ pathname: '/scan', params: { activityId: detail.id } }) : undefined} />
+            )}
             {(currentTab === 'assignments' || currentTab === 'recruitment') && <StaffingTab key={`${detail.id}:${currentTab}`} activityId={detail.id} mode={currentTab} />}
           </ScrollView>
 

@@ -1,12 +1,14 @@
 import { useRouter } from 'expo-router';
 import { Bell, ChevronLeft, RefreshCw } from 'lucide-react-native';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ErrorState from '@/components/common/ErrorState';
 import { useApiState } from '@/hooks/useApiState';
-import { fetchNotifications } from '@/services/notifications';
-import type { Notification } from '@/types/api';
+import { fetchNotificationInbox, markAllNotificationsRead, markNotificationRead } from '@/services/notifications';
+import { getApiErrorMessage } from '@/services/apiClient';
+import { openClubHub } from '@/services/clubHubLinks';
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -17,12 +19,33 @@ function formatDate(value: string): string {
 
 export default function NotificationsScreen() {
   const router = useRouter();
-  const { data, loading, error, hasError, retry } = useApiState<Notification[]>(
-    () => fetchNotifications(false),
-    [],
-  );
+  const { data, loading, error, hasError, retry } = useApiState(fetchNotificationInbox);
+  const lock = useRef(false);
+  const [busy, setBusy] = useState(false);
 
-  const notifications = data ?? [];
+  const notifications = data?.items ?? [];
+  const mark = async (id?: number) => {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    try {
+      if (id === undefined) await markAllNotificationsRead();
+      else await markNotificationRead(id);
+      retry();
+    } catch (issue) {
+      Alert.alert('Chưa thể đánh dấu đã đọc', getApiErrorMessage(issue));
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  };
+  const openTarget = (path: string) => {
+    const target = /^\/(activity|club)\/([1-9]\d*)$/.exec(path);
+    if (target?.[1] === 'activity') router.push({ pathname: '/event/[id]', params: { id: target[2] } });
+    else if (target?.[1] === 'club') router.push({ pathname: '/club/[id]', params: { id: target[2] } });
+    else if (/^\/(?:reports\/[1-9]\d*|personal-experience|my-clubs(?:\?section=(?:applications|nominations))?)$/.test(path))
+      openClubHub(path);
+  };
 
   return (
     <View style={styles.root}>
@@ -30,7 +53,7 @@ export default function NotificationsScreen() {
         <View style={styles.header}>
           <Pressable
             style={styles.back}
-            onPress={() => router.back()}
+            onPress={() => router.canGoBack() ? router.back() : router.replace('/explore')}
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Quay lại">
@@ -57,6 +80,9 @@ export default function NotificationsScreen() {
               <RefreshCw size={17} color={loading ? '#CBD5E1' : '#F97316'} />
             </Pressable>
           </View>
+          {!!data?.unreadCount && <Pressable onPress={() => void mark()} disabled={busy || loading} accessibilityRole="button">
+            <Text style={styles.action}>Đánh dấu tất cả đã đọc</Text>
+          </Pressable>}
 
           {notifications.length === 0 ? (
             <View style={styles.empty}>
@@ -74,6 +100,16 @@ export default function NotificationsScreen() {
                 <View style={styles.footer}>
                   <Text style={styles.date}>{formatDate(notification.createdAtUtc)}</Text>
                   <Text style={styles.status}>{notification.isRead ? 'Đã đọc' : 'Chưa đọc'}</Text>
+                </View>
+                <View style={styles.footer}>
+                  {notification.targetPath && /^\/(?:activity\/[1-9]\d*|club\/[1-9]\d*|reports\/[1-9]\d*|personal-experience|my-clubs(?:\?section=(?:applications|nominations))?)$/.test(notification.targetPath) && (
+                    <Pressable accessibilityRole="link" disabled={busy} onPress={async () => {
+                      if (!notification.isRead) await mark(notification.id);
+                      openTarget(notification.targetPath ?? '');
+                    }}><Text style={styles.action}>Mở nội dung</Text></Pressable>
+                  )}
+                  {!notification.isRead && <Pressable accessibilityRole="button" disabled={busy}
+                    onPress={() => void mark(notification.id)}><Text style={styles.action}>Đánh dấu đã đọc</Text></Pressable>}
                 </View>
               </View>
             ))
@@ -115,4 +151,5 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   date: { fontSize: 11, color: '#9CA3AF' },
   status: { fontSize: 11, color: '#6B7280' },
+  action: { color: '#C2410C', fontWeight: '600', paddingVertical: 8 },
 });

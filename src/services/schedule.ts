@@ -184,17 +184,22 @@ export async function fetchSchedule(params: {
   const pageSize = limit ?? 10;
   const page = cursor === null ? 1 : Number(cursor);
 
-  const [upcomingPage, livePage, attended] = await Promise.all([
+  const [upcomingPage, liveResult, attendedResult] = await Promise.all([
     apiFetch<StudentActivityPage>(
       `/api/v2/activities/feed${toQuery({ status: 'UPCOMING', page, pageSize })}`,
     ),
     page === 1
-      ? apiFetch<StudentActivityPage>(
+      ? Promise.allSettled([apiFetch<StudentActivityPage>(
           `/api/v2/activities/feed${toQuery({ status: 'LIVE', page: 1, pageSize: LIVE_LIMIT })}`,
-        ).catch(() => ({ items: [] as StudentActivityItem[] }))
-      : Promise.resolve(null),
-    page === 1 ? fetchAttended().catch(() => [] as ScheduleEvent[]) : Promise.resolve([] as ScheduleEvent[]),
+        )]).then(([result]) => result)
+      : null,
+    page === 1 ? Promise.allSettled([fetchAttended()]).then(([result]) => result) : null,
   ]);
+  const sourceErrors: ScheduleFeed['sourceErrors'] = {};
+  if (liveResult?.status === 'rejected') sourceErrors.live = 'Không tải được hoạt động đang diễn ra.';
+  if (attendedResult?.status === 'rejected') sourceErrors.attended = 'Không tải được lịch sử tham gia.';
+  const livePage = liveResult?.status === 'fulfilled' ? liveResult.value : null;
+  const attended = attendedResult?.status === 'fulfilled' ? attendedResult.value : [];
 
   // API trả sắp theo giờ bắt đầu; bỏ qua item đã bắt đầu (khung giờ trôi qua).
   const now = Date.now();
@@ -221,6 +226,7 @@ export async function fetchSchedule(params: {
     upcomingThisWeek,
     live,
     attended,
+    sourceErrors,
     total: upcomingPage.totalItems ?? upcomingThisWeek.length,
     // Còn trang tiếp theo → cuộn; không thì null (đã hết).
     nextCursor: page < totalPages ? page + 1 : null,

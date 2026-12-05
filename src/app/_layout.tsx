@@ -29,7 +29,6 @@ function RootNavigator() {
         <Stack.Screen name="profile/edit" />
         <Stack.Screen name="event/[id]" />
         <Stack.Screen name="quests" />
-        <Stack.Screen name="campus-rewards" />
         <Stack.Screen name="experience" />
         <Stack.Screen name="club/[id]" />
       </Stack.Protected>

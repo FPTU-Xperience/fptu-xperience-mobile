@@ -1,6 +1,6 @@
 // components/club-detail/MeetCard.tsx
 import { Clock, Mail, MapPin, Phone, Users, type LucideIcon } from 'lucide-react-native';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Card from '@/components/common/Card';
 import type { ClubMeetInfo } from '@/types/clubDetail';
@@ -31,6 +31,13 @@ function Row({ icon: Icon, label, value, muted, link, onPress }: RowProps) {
 type Props = { info: ClubMeetInfo };
 
 export default function MeetCard({ info }: Props) {
+  const email = info.email.trim();
+  const phone = info.hotline.trim().replace(/[\s().-]/g, '');
+  const hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const hasPhone = /^\+?[0-9]{5,15}$/.test(phone);
+  const open = (value: string) => {
+    void Linking.openURL(value).catch(() => Alert.alert('Không mở được thông tin liên hệ'));
+  };
   return (
     <Card>
       <Text style={styles.title}>Hẹn gặp bạn tại CLB</Text>
@@ -46,15 +53,16 @@ export default function MeetCard({ info }: Props) {
         <Row
           icon={Mail}
           label="Email"
-          value={info.email}
-          link
-          onPress={() => Linking.openURL(`mailto:${info.email}`)}
+          value={hasEmail ? email : 'Chưa công bố'}
+          link={hasEmail}
+          onPress={hasEmail ? () => open(`mailto:${encodeURIComponent(email)}`) : undefined}
         />
         <Row
           icon={Phone}
           label="Điện thoại hotline"
-          value={info.hotline}
-          onPress={() => Linking.openURL(`tel:${info.hotline}`)}
+          value={hasPhone ? info.hotline : 'Chưa công bố'}
+          link={hasPhone}
+          onPress={hasPhone ? () => open(`tel:${phone}`) : undefined}
         />
       </View>
     </Card>

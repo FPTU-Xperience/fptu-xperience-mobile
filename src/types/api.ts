@@ -661,6 +661,7 @@ export interface RecommendedClubsResponse {
 
 /** GET /api/notifications?unreadOnly=true (shape theo NotificationResponse) */
 export interface Notification {
+  targetPath?: string | null;
   id: number;
   eventType: string;
   title: string;

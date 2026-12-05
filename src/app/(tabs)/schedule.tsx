@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 
 import ErrorState from '@/components/common/ErrorState';
+import ClubHubAction from '@/components/common/ClubHubAction';
 import InfiniteListFooter from '@/components/common/InfiniteListFooter';
 import ListScreenLayout from '@/components/common/ListScreenLayout';
 import ScreenHeader from '@/components/common/ScreenHeader';
@@ -91,12 +92,13 @@ export default function ScheduleScreen() {
       <ScheduleTabs
         tabs={[
           { key: 'upcoming', label: 'Sắp tới', count: upcomingCount },
-          { key: 'live', label: 'Đang diễn ra', count: liveCount },
-          { key: 'attended', label: 'Đã tham gia', count: attendedCount },
+          { key: 'live', label: 'Đang diễn ra', count: feed?.sourceErrors?.live ? undefined : liveCount },
+          { key: 'attended', label: 'Đã tham gia', count: feed?.sourceErrors?.attended ? undefined : attendedCount },
         ]}
         selected={activeTab}
         onSelect={setTab}
       />
+      <View style={styles.content}><ClubHubAction label="Lịch học cá nhân" path="/study-schedule" /></View>
     </View>
   );
 
@@ -149,8 +151,10 @@ export default function ScheduleScreen() {
 
   const liveList = (
     <ScrollView contentContainerStyle={styles.content}>
-      <SectionHeader title="ĐANG DIỄN RA" right={`${liveCount} sự kiện`} />
-      {liveCount > 0 ? (
+      <SectionHeader title="ĐANG DIỄN RA" right={feed?.sourceErrors?.live || error ? undefined : `${liveCount} sự kiện`} />
+      {error || feed?.sourceErrors?.live ? (
+        <ErrorState message={error || feed?.sourceErrors?.live || ''} onRetry={retry} loading={loading} />
+      ) : loading ? <ActivityIndicator color="#F97316" style={styles.loader} /> : liveCount > 0 ? (
         <View style={styles.list}>
           {(feed?.live ?? []).map((e) => (
             <ScheduleItem key={e.id} event={e} onPressDetail={openDetail} />
@@ -164,8 +168,10 @@ export default function ScheduleScreen() {
 
   const attendedList = (
     <ScrollView contentContainerStyle={styles.content}>
-      <SectionHeader title="HOẠT ĐỘNG ĐÃ THAM GIA" right={`${attendedCount} sự kiện`} />
-      {attendedCount > 0 ? (
+      <SectionHeader title="HOẠT ĐỘNG ĐÃ THAM GIA" right={feed?.sourceErrors?.attended || error ? undefined : `${attendedCount} sự kiện`} />
+      {error || feed?.sourceErrors?.attended ? (
+        <ErrorState message={error || feed?.sourceErrors?.attended || ''} onRetry={retry} loading={loading} />
+      ) : loading ? <ActivityIndicator color="#F97316" style={styles.loader} /> : attendedCount > 0 ? (
         <View style={styles.list}>
           {(feed?.attended ?? []).map((e) => (
             <ScheduleItem key={e.id} event={e} onPressDetail={openDetail} />

@@ -1,9 +1,8 @@
 // app/(tabs)/activity.tsx
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   Alert,
   FlatList,
   RefreshControl,
@@ -13,6 +12,7 @@ import {
 } from 'react-native';
 
 import EventCard from '@/components/activity/EventCard';
+import SchoolQuestPanel from '@/components/activity/SchoolQuestPanel';
 import ErrorState from '@/components/common/ErrorState';
 import FilterChips from '@/components/common/FilterChips';
 import InfiniteListFooter from '@/components/common/InfiniteListFooter';
@@ -27,15 +27,37 @@ import {
   registerForActivity,
 } from '@/services/activities';
 import { fetchSchedule } from '@/services/schedule';
-import type { ActivityEvent, ActivityFeed, FilterKey } from '@/types/activity';
+import type { ActivityEvent, ActivityFeed, ActivityScope, FilterKey } from '@/types/activity';
 import type { ScheduleEvent } from '@/types/schedule';
 
 const PAGE_SIZE = 6;
+const VIEWS = [{ key: 'activities', label: 'Hoạt động' }, { key: 'quests', label: 'Nhiệm vụ' }] as const;
+const SCOPES: { key: ActivityScope; label: string }[] = [
+  { key: 'all', label: 'Mọi phạm vi' },
+  { key: 'campus', label: 'Cấp trường' },
+  { key: 'club', label: 'CLB' },
+  { key: 'internal', label: 'Nội bộ CLB' },
+];
 
 export default function ActivityScreen() {
   const router = useRouter();
+  const { view, questId, clubId, clubName } = useLocalSearchParams<{ view?: string; questId?: string; clubId?: string; clubName?: string }>();
+  const clubFilter = clubId && /^[1-9]\d*$/.test(clubId) && Number.isSafeInteger(Number(clubId)) ? Number(clubId) : undefined;
+  const mode = view === 'quests' ? 'quests' : 'activities';
+  return (
+    <ListScreenLayout title="Hoạt động">
+      <FilterChips<'activities' | 'quests'> filters={[...VIEWS]} selected={mode} onSelect={(next) => router.setParams({ view: next, questId: '' })} />
+      {mode === 'quests' ? <SchoolQuestPanel questId={questId} onClear={() => router.setParams({ questId: '' })} />
+        : <ActivityDirectory key={clubFilter ?? 'all'} clubId={clubFilter} clubName={clubName} />}
+    </ListScreenLayout>
+  );
+}
+
+function ActivityDirectory({ clubId, clubName }: { clubId?: number; clubName?: string }) {
+  const router = useRouter();
   const [keyword, setKeyword] = useState('');
   const [filter, setFilter] = useState<FilterKey>('all');
+  const [scope, setScope] = useState<ActivityScope>('all');
   const [registrationLoadingId, setRegistrationLoadingId] = useState<string | null>(null);
   const [registrationOverrides, setRegistrationOverrides] = useState<Record<string, Partial<Pick<ActivityEvent, 'isRegistered' | 'registrationVersion' | 'canCancelRegistration'>>>>({});
 
@@ -64,8 +86,10 @@ export default function ActivityScreen() {
   } = useInfiniteList<ActivityEvent, ActivityFeed>(
     async (cursor) => {
       const res = await fetchActivities({
+        clubId,
         keyword: debouncedKeyword,
         filter,
+        scope,
         cursor,
         limit: PAGE_SIZE,
       });
@@ -75,7 +99,7 @@ export default function ActivityScreen() {
         meta: res,
       };
     },
-    [debouncedKeyword, filter],
+    [clubId, debouncedKeyword, filter, scope],
     { keyOf: (e) => e.id, getErrorMessage: getApiErrorMessage },
   );
 
@@ -125,12 +149,12 @@ export default function ActivityScreen() {
   );
 
   const displayedEvents = useMemo(
-    () => events.map((event) => ({
+    () => (meta?.scope === scope ? events : []).map((event) => ({
       ...event,
       ...(scheduleMap[event.id] ?? {}),
       ...(registrationOverrides[event.id] ?? {}),
     })),
-    [events, registrationOverrides, scheduleMap],
+    [events, meta?.scope, registrationOverrides, scheduleMap, scope],
   );
 
   const openDetail = (event: ActivityEvent) => {
@@ -200,12 +224,16 @@ export default function ActivityScreen() {
         placeholder="Tìm hoạt động..."
       />
       {meta && <FilterChips filters={meta.filters} selected={filter} onSelect={setFilter} />}
+      {clubId && <Text style={styles.empty}>Hoạt động của {clubName || 'CLB đã chọn'}</Text>}
+      {clubId && <FilterChips filters={[{ key: 'all', label: 'Xóa bộ lọc CLB' }]} selected=""
+        onSelect={() => router.setParams({ clubId: '', clubName: '' })} />}
+      <FilterChips filters={clubId ? SCOPES.filter(({ key }) => key !== 'campus') : SCOPES} selected={scope} onSelect={setScope} />
 
       <View style={styles.summary}>
         <View style={styles.summaryLeft}>
           <View style={styles.dot} />
           <Text style={styles.summaryText}>
-            {meta ? `${meta.total ?? 0} hoạt động để khám phá` : ' '}
+            {meta?.scope === scope && meta.total !== undefined ? `${meta.total} hoạt động để khám phá` : 'Hoạt động phù hợp'}
           </Text>
         </View>
       </View>
@@ -221,10 +249,6 @@ export default function ActivityScreen() {
   );
 
   return (
-    <ListScreenLayout title="Hoạt động">
-      <Pressable accessibilityRole="button" onPress={() => router.push('/quests' as never) } style={{ padding: 16 }}>
-        <Text style={{ color: '#C2410C', fontWeight: '700' }}>Nhiệm vụ cấp trường →</Text>
-      </Pressable>
       <FlatList
         data={displayedEvents}
         extraData={`${loading}-${registrationLoadingId}-${scheduleMap}`}
@@ -268,7 +292,6 @@ export default function ActivityScreen() {
         windowSize={7}
         contentContainerStyle={styles.content}
       />
-    </ListScreenLayout>
   );
 }
 

@@ -6,7 +6,6 @@ import {
   Alert,
   Linking,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -25,6 +24,7 @@ import ErrorState from '@/components/common/ErrorState';
 import { useApiState } from '@/hooks/useApiState';
 import { useAuth } from '@/providers/AuthProvider';
 import { fetchClubDetail } from '@/services/clubs';
+import { shareClubHub } from '@/services/clubHubLinks';
 import { fetchMyClubMemberships } from '@/services/myClubs';
 import type { ApplyState } from '@/types/clubDetail';
 
@@ -86,7 +86,7 @@ export default function ClubDetailScreen() {
 
   const handleShare = () => {
     if (!club) return;
-    Share.share({ message: `${club.name} – ${club.slogan}` });
+    shareClubHub('club', clubId, club.name);
   };
 
   /** Mở form gia nhập (quyết định scope #1) thay vì nộp 1 chạm. */
@@ -142,12 +142,9 @@ export default function ClubDetailScreen() {
               onPressEvent={(e) =>
                 router.push({ pathname: '/event/[id]', params: { id: e.id } })
               }
-              onPressAll={() => router.push('/activity')}
+              onPressAll={() => router.push({ pathname: '/activity', params: { clubId, clubName: club.name } })}
             />
-            <LeadersCard
-              leaders={club.leaders}
-              onContact={() => Linking.openURL(`mailto:${club.meet.email}`)}
-            />
+            <LeadersCard leaders={club.leaders} />
           </ScrollView>
 
           <ClubActionBar apply={applyState} onApply={handleApply} />

@@ -4,6 +4,7 @@ export type ActivityCategory = 'hackathon' | 'music' | 'workshop';
 export type VenueKind = 'pin' | 'music' | 'users';
 export type FooterKind = 'attendees' | 'likes' | 'perk';
 export type FilterKey = 'all' | 'upcoming' | 'ongoing' | 'workshop';
+export type ActivityScope = 'all' | 'campus' | 'club' | 'internal';
 
 export interface ActivityEvent {
   clubId: number;
@@ -39,6 +40,7 @@ export interface ActivityFilter {
 export interface ActivityFeed {
   campus: string;
   semester: string;
+  scope: ActivityScope;
   events: ActivityEvent[];
   filters: ActivityFilter[];
   /** Tổng số hoạt động khớp bộ lọc (từ API). */
@@ -48,8 +50,10 @@ export interface ActivityFeed {
 }
 
 export interface FetchActivitiesParams {
+  clubId?: number;
   keyword?: string;
   filter?: FilterKey;
+  scope?: ActivityScope;
   /** Vị trí bắt đầu trang (null = trang đầu). */
   cursor?: string | number | null;
   /** Số hoạt động mỗi trang (bỏ trống = tất cả). */

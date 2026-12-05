@@ -1,7 +1,7 @@
 // app/(tabs)/profile.tsx
 import { useFocusEffect, useRouter } from 'expo-router';
 import { BookOpen, Heart } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Card from '@/components/common/Card';
@@ -20,12 +20,13 @@ import StatGrid from '@/components/profile/StatGrid';
 import { useApiState } from '@/hooks/useApiState';
 import { useAuth } from '@/providers/AuthProvider';
 import { fetchProfile } from '@/services/profile';
-import { fetchMyCosmetics } from '@/services/rewards';
-import { getFrame } from '@/components/profile/avatarFrames';
-import { frameUnlocked, loadFrame, saveFrame } from '@/services/frameState';
+import { equipAvatarFrame, fetchAvatarFrame, fetchMyCosmetics } from '@/services/rewards';
+import { availableAvatarFrames } from '@/components/profile/avatarFrames';
+import { loadLegacyAvatarFrame } from '@/services/frameState';
+import { getApiErrorMessage } from '@/services/apiClient';
 import type { ProfileImageKind } from '@/services/profile-media';
 import type { ProfileTabKey } from '@/types/profile';
-import type { CosmeticInventoryPage } from '@/types/api';
+import ClubHubAction from '@/components/common/ClubHubAction';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -33,61 +34,41 @@ export default function ProfileScreen() {
   const [tab, setTab] = useState<ProfileTabKey>('overview');
   const [imageModal, setImageModal] = useState<ProfileImageKind | null>(null);
 
-  // --- Phase 6: khung avatar + kho quà ---
-  const [inventory, setInventory] = useState<CosmeticInventoryPage | null>(null);
-  const [storedFrame, setStoredFrame] = useState('none');
   const [rewardsOpen, setRewardsOpen] = useState(false);
+  const [savingFrame, setSavingFrame] = useState(false);
+  const frameLock = useRef(false);
+  const inventoryState = useApiState(() => user ? fetchMyCosmetics() : Promise.resolve(null), [user?.id]);
+  const inventory = inventoryState.data;
+  const frameState = useApiState(async () => {
+    if (!user) return null;
+    const saved = await fetchAvatarFrame();
+    return { ...saved, displayId: saved.frameId ?? await loadLegacyAvatarFrame(user.id) };
+  }, [user?.id]);
+  const retryFrame = frameState.retry;
+  const retryInventory = inventoryState.retry;
 
-  // Khung hiển thị: nếu khung đang lưu CHƯA mở (rewards mà chưa sở hữu →
-  // inventory null/đã đổi) thì về 'none' — tính dẫn xuất thay vì effect setState.
-  const equippedFrame = useMemo(
-    () => (frameUnlocked(storedFrame, inventory) ? storedFrame : 'none'),
-    [storedFrame, inventory],
-  );
+  const equippedFrame = availableAvatarFrames(inventory).find((frame) => frame.id === frameState.data?.displayId);
 
   const { data: feed, loading, error, hasError, retry } = useApiState(
     () => fetchProfile(user?.campus ?? ''),
     [],
   );
 
-  // Kho cosmetics (sở hữu khung) — nạp khi có userId (login thật).
-  // Lỗi → inventory null (chỉ khung free equip được) — không làm hỏng màn.
-  useEffect(() => {
-    let cancelled = false;
-    if (!user) return;
-    fetchMyCosmetics()
-      .then((data) => {
-        if (!cancelled) setInventory(data);
-      })
-      .catch(() => {
-        if (!cancelled) setInventory(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
-
-  // Khung đang equip (lưu device-local) — nạp 1 lần theo userId.
-  useEffect(() => {
-    let cancelled = false;
-    if (!user) return;
-    loadFrame(user.id).then((state) => {
-      if (!cancelled) setStoredFrame(state?.frame ?? 'none');
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
-
-  // Chọn khung: lưu + cập nhật state (equippedFrame tính dẫn xuất, re-render hero).
-  const handleSelectFrame = useCallback(
-    (frameId: string) => {
-      if (!user) return;
-      setStoredFrame(frameId);
-      void saveFrame(user.id, frameId);
-    },
-    [user],
-  );
+  const handleSelectFrame = async (frameId: string) => {
+    if (frameLock.current || !frameState.data) return;
+    frameLock.current = true;
+    setSavingFrame(true);
+    try {
+      const saved = await equipAvatarFrame(frameId, frameState.data.version);
+      if (saved.frameId !== frameId) throw new Error('Máy chủ chưa xác nhận lựa chọn khung.');
+    } catch (issue) {
+      Alert.alert('Không lưu được khung', getApiErrorMessage(issue));
+    } finally {
+      frameLock.current = false;
+      setSavingFrame(false);
+      frameState.retry();
+    }
+  };
 
   // Khi quay về tab profile (từ màn chỉnh sửa / my-clubs / modal ảnh) →
   // nạp lại feed để thấy dữ liệu mới. Bỏ qua lần focus đầu (useApiState
@@ -96,18 +77,18 @@ export default function ProfileScreen() {
   useFocusEffect(
     useCallback(() => {
       focusCount.current += 1;
-      if (focusCount.current > 1) retry();
-    }, [retry]),
+      if (focusCount.current > 1) {
+        retry();
+        retryFrame();
+        retryInventory();
+      }
+    }, [retry, retryFrame, retryInventory]),
   );
 
   const openRewards = useCallback(() => setRewardsOpen(true), []);
 
   // Kho quà đổi thành công → refresh inventory (mở khung mới).
-  const handleInventoryChanged = useCallback(() => {
-    fetchMyCosmetics()
-      .then((data) => setInventory(data))
-      .catch(() => undefined);
-  }, []);
+  const handleInventoryChanged = inventoryState.retry;
 
   return (
     <ScreenLayout title="Profile">
@@ -122,7 +103,7 @@ export default function ProfileScreen() {
             onEdit={() => router.push('/profile/edit')}
             onChangeCover={() => setImageModal('cover')}
             onChangeAvatar={() => setImageModal('avatar')}
-            frame={getFrame(equippedFrame) ?? null}
+            frame={equippedFrame ?? null}
           />
 
           <SegmentedControl
@@ -155,6 +136,7 @@ export default function ProfileScreen() {
               <CompetencyCard data={feed.competency} />
               <SkillsCard skills={feed.skills} />
               <ClubsCard clubs={feed.clubs} />
+              <Card><ClubHubAction label="Chứng chỉ và cách hiển thị" path="/profile?tab=overview&section=certificates" /></Card>
             </>
           ) : (
             <EvidenceTab />
@@ -184,7 +166,10 @@ export default function ProfileScreen() {
           onSaved={retry}
           // Phase 6a (chỉ hiệu lực khi kind='avatar'):
           inventory={inventory}
-          equippedFrame={equippedFrame}
+          equippedFrame={equippedFrame?.id ?? 'none'}
+          frameBusy={savingFrame || !frameState.data}
+          frameError={frameState.error || inventoryState.error}
+          onRetryFrame={() => { frameState.retry(); inventoryState.retry(); }}
           onSelectFrame={handleSelectFrame}
           onOpenRewards={openRewards}
           avatarUrl={feed?.user.avatarUrl ?? null}

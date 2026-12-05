@@ -1,7 +1,7 @@
 // types/activityDetail.ts
 import type { ActivityStatus } from './activity';
 
-export type DetailTabKey = 'overview' | 'documents' | 'media' | 'assignments' | 'recruitment' | 'contest' | 'attendance';
+export type DetailTabKey = 'overview' | 'rewards' | 'documents' | 'media' | 'assignments' | 'recruitment' | 'contest' | 'attendance';
 
 export interface DetailDateTime {
   /** vd: "14:00:00" */
@@ -73,6 +73,7 @@ export interface AttendanceInfo {
 
 export interface ActivityDetail {
   clubId: number;
+  semesterId?: string;
   canRegister: boolean;
   isEligible: boolean;
   id: string;

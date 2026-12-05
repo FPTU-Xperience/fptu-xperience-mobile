@@ -22,13 +22,16 @@ async function pages<T>(path: string): Promise<T[]> {
   throw new Error('Danh sách nhiệm vụ vượt giới hạn.');
 }
 export async function fetchSchoolQuests() {
-  const [catalog, mine] = await Promise.all([pages<SchoolQuest>('/api/v1/quests?recommended=false&status=published'), pages<QuestParticipation>('/api/v1/quests/me')]);
+  const [catalog, mine] = await Promise.all([fetchPublishedSchoolQuests(), pages<QuestParticipation>('/api/v1/quests/me')]);
   const byId = new Map(catalog.map((row) => [row.id, row]));
   for (const row of mine) if (!byId.has(row.questId)) {
     const quest = await apiFetch<SchoolQuest>(`/api/v1/quests/${encodeURIComponent(row.questId)}`);
     byId.set(quest.id, quest);
   }
   return { catalog: [...byId.values()], mine, asOf: Date.now() };
+}
+export function fetchPublishedSchoolQuests(semester?: string) {
+  return pages<SchoolQuest>(`/api/v1/quests${toQuery({ recommended: 'false', status: 'published', semester })}`);
 }
 export async function actOnSchoolQuest(quest: SchoolQuest, participation?: QuestParticipation, key = randomUUID()) {
   return apiFetch<QuestParticipation>(`/api/v1/quests/${encodeURIComponent(quest.id)}/${participation ? 'complete' : 'join'}`, {
