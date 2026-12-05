@@ -24,16 +24,6 @@ export default function HeroCard({ hero, onPressPrimary, onPressSecondary }: Pro
       <Text style={styles.highlight}>{hero.highlight}</Text>
       <Text style={styles.desc}>{hero.description}</Text>
 
-      {/* <View style={styles.proof}>
-        <View style={styles.avatars}>
-          {hero.socialProof.avatars.map((a, i) => (
-            <View key={a} style={[styles.avatar, i > 0 && styles.avatarOverlap]}>
-              <Text style={styles.avatarText}>{a}</Text>
-            </View>
-          ))}
-        </View>
-        <Text style={styles.proofText}>{hero.socialProof.text}</Text>
-      </View> */}
     </View>
   );
 }
@@ -105,19 +95,4 @@ const styles = StyleSheet.create({
   miniTitleDark: { color: '#fff', fontSize: 18 },
   miniNote: { fontSize: 9.5, color: '#9CA3AF', marginTop: 6, fontWeight: '700' },
 
-  proof: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
-  avatars: { flexDirection: 'row' },
-  avatar: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#FED7AA',
-    borderWidth: 2,
-    borderColor: '#F97316',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarOverlap: { marginLeft: -8 },
-  avatarText: { fontSize: 8.5, fontWeight: '800', color: '#9A3412' },
-  proofText: { flex: 1, fontSize: 11.5, color: '#FFF1E6', fontWeight: '600' },
 });

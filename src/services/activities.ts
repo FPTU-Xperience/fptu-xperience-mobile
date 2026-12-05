@@ -28,6 +28,7 @@ import type {
   ActivityFeed,
   ActivityFilter,
   ActivityStatus,
+  FetchActivitiesParams,
   FilterKey,
 } from '@/types/activity';
 import type {
@@ -73,7 +74,7 @@ function toActivityEvent(item: StudentActivityItem): ActivityEvent {
     clubId: item.clubId,
     canRegister: item.canRegister === true,
     isEligible: item.isEligible === true,
-    club: item.clubName || item.clubCode || 'CLB',
+    club: item.clubName || item.clubCode || (item.clubId === 0 ? 'Công tác sinh viên' : 'CLB'),
     status,
     // API không có category hữu ích → để 'hackathon' (không dùng để gate UI).
     category: 'hackathon',
@@ -84,7 +85,7 @@ function toActivityEvent(item: StudentActivityItem): ActivityEvent {
     month: t.monthLabel,
     dateBoxBg: decor.dateBoxBg,
     dateBoxColor: decor.dateBoxColor,
-    organizer: item.clubName || item.clubCode || '',
+    organizer: item.clubName || item.clubCode || (item.clubId === 0 ? 'Công tác sinh viên' : ''),
     name: item.title,
     time: t.time,
     venue: { kind: 'pin', label: item.location || '' },
@@ -105,36 +106,40 @@ function toActivityEvent(item: StudentActivityItem): ActivityEvent {
  * @param cursor số trang (1-based); null = trang đầu.
  * @param limit số hoạt động mỗi trang (pageSize); bỏ trống = 10.
  */
-export async function fetchActivities(params: {
-  keyword?: string;
-  filter?: FilterKey;
-  cursor?: string | number | null;
-  limit?: number;
-} = {}): Promise<ActivityFeed> {
-  const { keyword = '', filter = 'all', cursor = null, limit } = params;
-  const pageSize = limit ?? 10;
-  const page = cursor === null ? 1 : Number(cursor);
+export async function fetchActivities(params: FetchActivitiesParams = {}): Promise<ActivityFeed> {
+  const { keyword = '', filter = 'all', scope = 'all', clubId, cursor = null, limit } = params;
+  const pageSize = scope === 'all' ? limit ?? 10 : Math.max(24, limit ?? 10);
+  let page = cursor === null ? 1 : Number(cursor);
+  let scopeVersion: string | undefined;
 
-  const query = toQuery({
-    search: keyword.trim() || null,
-    status: statusForFilter(filter),
-    page,
-    pageSize,
-  });
-
-  const data = await apiFetch<StudentActivityPage>(`/api/v2/activities/feed${query}`);
-  const totalPages = data.totalPages ?? 1;
-
-  return {
-    campus: CAMPUS_FALLBACK,
-    // Semester không nằm ở cấp page → lấy từ item đầu tiên nếu có.
-    semester: data.items?.[0]?.semesterId ?? '',
-    events: (data.items ?? []).map(toActivityEvent),
-    filters: FILTERS,
-    total: data.totalItems ?? (data.items?.length ?? 0),
-    // Còn trang tiếp theo → cuộn; không thì null (đã hết).
-    nextCursor: page < totalPages ? page + 1 : null,
-  };
+  // The feed already applies access rules. Skip empty filtered pages until a match or the end.
+  for (;;) {
+    const query = toQuery({ clubId, search: keyword.trim() || null, status: statusForFilter(filter), page, pageSize });
+    const data = await apiFetch<StudentActivityPage>(`/api/v2/activities/feed${query}`);
+    if (!Array.isArray(data.items) || data.page !== page || !Number.isInteger(data.totalPages)
+      || data.totalPages < 0 || data.totalPages > 1000 || typeof data.scopeVersion !== 'string') {
+      throw new Error('Danh sách hoạt động không hợp lệ.');
+    }
+    if (scopeVersion !== undefined && data.scopeVersion !== scopeVersion) {
+      throw new Error('Quyền xem hoạt động đã thay đổi. Hãy tải lại danh sách.');
+    }
+    scopeVersion = data.scopeVersion;
+    const matching = data.items.filter((item) => scope === 'all'
+      || (scope === 'campus' ? item.clubId === 0 : item.clubId > 0 && (scope !== 'internal' || item.isInternal === true)));
+    const nextCursor = page < data.totalPages ? page + 1 : null;
+    if (matching.length || nextCursor === null || scope === 'all') {
+      return {
+        campus: CAMPUS_FALLBACK,
+        semester: matching[0]?.semesterId ?? '',
+        scope,
+        events: matching.map(toActivityEvent),
+        filters: FILTERS,
+        total: scope === 'all' ? data.totalItems : undefined,
+        nextCursor,
+      };
+    }
+    page = nextCursor;
+  }
 }
 
 /**
@@ -154,6 +159,7 @@ export async function fetchActivityDetail(id: string): Promise<ActivityDetail | 
   return {
     id: String(item.id),
     clubId: item.clubId,
+    semesterId: item.semesterId ?? undefined,
     canRegister: item.canRegister === true,
     isEligible: item.isEligible === true,
     title: item.title,

@@ -62,7 +62,7 @@ export default function ScannerPanel({
                 </Pressable>
 
                 <View style={styles.titleWrap}>
-                    <Text style={styles.title}>Quét mã điểm danh</Text>
+                    <Text style={styles.title}>Quét mã QR ClubHub</Text>
                     <View style={styles.subRow}>
                         <View style={styles.subDot} />
                         <Text style={styles.subText}>Camera tự động lấy nét</Text>
@@ -87,7 +87,7 @@ export default function ScannerPanel({
                         <ScanFrame size={frameSize} />
                         <View style={styles.hint}>
                             <Text style={styles.hintText}>
-                                Căn chỉnh mã QR của hoạt động hoặc ban tổ chức vào giữa khung hình
+                                Đặt mã QR câu lạc bộ, hoạt động hoặc điểm danh vào giữa khung hình.
                             </Text>
                         </View>
                     </>
@@ -98,7 +98,7 @@ export default function ScannerPanel({
                         </View>
                         <Text style={styles.permissionTitle}>Cần quyền truy cập camera</Text>
                         <Text style={styles.permissionDesc}>
-                            Cho phép ứng dụng dùng camera để quét mã QR điểm danh.
+                            Cho phép ứng dụng dùng camera để quét mã QR ClubHub.
                         </Text>
                         <Pressable
                             style={styles.permissionButton}

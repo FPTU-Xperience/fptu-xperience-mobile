@@ -4,6 +4,46 @@ export interface AttendanceQr {
   challenge: string;
 }
 
+export type ClubHubQr =
+  | { kind: 'club'; id?: string }
+  | { kind: 'activity'; id?: string }
+  | { kind: 'checkin'; activityId?: string }
+  | { kind: 'attendance'; attendance: AttendanceQr };
+
+const clubHubOrigin = 'https://fptux-clubhub-ui.pages.dev';
+
+function validId(id: string): boolean {
+  return /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id));
+}
+
+export function parseClubHubQr(text: string, now = Date.now(), configuredOrigin?: string): ClubHubQr {
+  const code = text.trim();
+  if (code.startsWith('{')) return { kind: 'attendance', attendance: parseAttendanceQr(code, now) };
+
+  const invalidLink = 'Mã QR không chứa liên kết ClubHub hợp lệ.';
+  if (code.length > 24576) throw new Error(invalidLink);
+  // Match the origin and route separately so the parser behaves the same on native and web.
+  const link = /^(https:\/\/[^/?#]+)\/(club|activity|checkin)(?:\/([1-9]\d*))?\/?(?:\?([^#]*))?(?:#(.*))?$/.exec(code);
+  if (!link) throw new Error(invalidLink);
+  const [, origin, route, id, query, fragment] = link;
+  const trustedOrigin = /^https:\/\/[\w.-]+(?::\d+)?\/?$/i.test(configuredOrigin || '')
+    ? configuredOrigin?.replace(/\/$/, '').toLowerCase() : undefined;
+  if (origin.toLowerCase() !== clubHubOrigin && origin.toLowerCase() !== trustedOrigin) throw new Error(invalidLink);
+  if (id && !validId(id)) throw new Error(invalidLink);
+  if (route === 'club' || route === 'activity') return { kind: route, id };
+  if (id) throw new Error(invalidLink);
+
+  const activityId = new URLSearchParams(query).get('activityId');
+  if (activityId !== null && !validId(activityId)) throw new Error(invalidLink);
+  if (!fragment) return { kind: 'checkin', activityId: activityId ?? undefined };
+
+  const payload = new URLSearchParams(fragment).get('qr');
+  if (!payload) throw new Error(invalidLink);
+  const attendance = parseAttendanceQr(payload, now);
+  if (activityId !== null && activityId !== String(attendance.activityId)) throw new Error(invalidLink);
+  return { kind: 'attendance', attendance };
+}
+
 /** The versioned payload produced by ClubHub's organizer QR display. */
 export function parseAttendanceQr(text: string, now = Date.now()): AttendanceQr {
   let value;

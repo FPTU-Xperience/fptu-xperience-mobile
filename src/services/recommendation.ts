@@ -60,10 +60,6 @@ const HERO: RecoHero = {
     { id: 'm1', label: 'Sắp diễn ra', title: 'Hoạt động tuần này', tone: 'dark' },
     { id: 'm2', label: 'Cộng đồng', title: 'Câu lạc bộ đang tuyển', tone: 'light' },
   ],
-  socialProof: {
-    avatars: ['LH', 'PV', 'AN', 'TD'],
-    text: 'Hơn 2.000 sinh viên đã tham gia',
-  },
 };
 
 const QUICK_ACTIONS: RecoQuickAction[] = [

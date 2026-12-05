@@ -30,6 +30,7 @@ export interface ScheduleFeed {
   /** Hoạt động đang diễn ra (LIVE) — có source API riêng (chỉ trang đầu). */
   live: ScheduleEvent[];
   attended: ScheduleEvent[];
+  sourceErrors?: Partial<Record<'live' | 'attended', string>>;
   /** Tổng số hoạt động sắp tới (từ API). */
   total?: number;
   /** Số trang tiếp theo cho cuộn vô hạn; null = đã hết. */

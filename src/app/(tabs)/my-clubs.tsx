@@ -7,6 +7,8 @@ import ApplicationsCard from '@/components/my-clubs/ApplicationsCard';
 import FeaturedClubs from '@/components/my-clubs/FeaturedClubs';
 import JoinForm from '@/components/club-detail/JoinForm';
 import ErrorState from '@/components/common/ErrorState';
+import ClubHubAction from '@/components/common/ClubHubAction';
+import Card from '@/components/common/Card';
 import ScreenLayout from '@/components/common/ScreenLayout';
 import { useApiState } from '@/hooks/useApiState';
 import { useAuth } from '@/providers/AuthProvider';
@@ -40,7 +42,11 @@ export default function MyClubsScreen() {
 
   return (
     <ScreenLayout title="Đơn của tôi">
-      {/* <MyClubsHeader onExplore={() => router.navigate('/allClubs')} /> */}
+      <Card>
+        <ClubHubAction label="Quản lý và rút đơn gia nhập" path="/my-clubs?section=applications" />
+        <ClubHubAction label="Phản hồi đề cử Chủ nhiệm" path="/my-clubs?section=nominations" />
+        <ClubHubAction label="Đăng ký thành lập CLB" path="/my-clubs?section=formation" />
+      </Card>
 
         {hasError && error ? (
           <ErrorState message={error} onRetry={retry} loading={loading} />
@@ -48,21 +54,6 @@ export default function MyClubsScreen() {
           <ActivityIndicator color="#F97316" style={styles.loader} />
         ) : (
           <>
-            {/* {feed.clubs.map((club) => (
-              <MyClubCard
-                key={club.id}
-                club={club}
-                onEnter={(c) => openClub(c.id)}
-                onPressActivity={(id) =>
-                  router.push({ pathname: '/event/[id]', params: { id } })
-                }
-                onShare={(c) => Share.share({ message: `${c.name} – ${c.tagline}` })}
-              />
-            ))}
-            {feed.clubs.length === 0 && (
-              <Text style={styles.empty}>Bạn chưa tham gia câu lạc bộ nào</Text>
-            )} */}
-
             <ApplicationsCard
               applications={feed.applications}
               approvedClubs={feed.clubs}

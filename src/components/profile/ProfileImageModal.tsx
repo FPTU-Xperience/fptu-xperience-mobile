@@ -65,6 +65,9 @@ type Props = {
   equippedFrame?: string;
   /** Chọn khung (màn lưu frameState + refresh hero). */
   onSelectFrame?: (frameId: string) => void;
+  frameBusy?: boolean;
+  frameError?: string | null;
+  onRetryFrame?: () => void;
   /** Mở sheet Kho quà (đổi khung rewards). */
   onOpenRewards?: () => void;
   /** Avatar URL + initials (nền preview khung). */
@@ -91,6 +94,9 @@ export default function ProfileImageModal({
   inventory = null,
   equippedFrame = 'none',
   onSelectFrame,
+  frameBusy,
+  frameError,
+  onRetryFrame,
   onOpenRewards,
   avatarUrl = null,
   initials = '',
@@ -310,10 +316,11 @@ export default function ProfileImageModal({
             // Wrap ScrollView: grid khung cao hơn màn → cuộn trong sheet thay vì
             // tràn ra ngoài (sheet chốt đáy, header ẩn ngoài màn).
             <ScrollView style={styles.frameScroll} contentContainerStyle={styles.frameScrollContent}>
+              {frameError && <Pressable onPress={onRetryFrame}><Text>{frameError} · Thử lại</Text></Pressable>}
               <AvatarFramePicker
-                userId={user?.id ?? ''}
                 inventory={inventory}
                 equipped={equippedFrame}
+                disabled={frameBusy}
                 onSelect={(id) => onSelectFrame?.(id)}
                 onOpenRewards={() => onOpenRewards?.()}
                 avatarUrl={avatarUrl ?? null}

@@ -25,6 +25,8 @@ export default function FilterChips<T extends string>({
         return (
           <Pressable
             key={f.key}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
             onPress={() => onSelect(f.key)}
             style={[styles.chip, active && styles.chipActive]}>
             <Text style={[styles.text, active && styles.textActive]}>{f.label}</Text>

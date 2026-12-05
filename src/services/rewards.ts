@@ -25,12 +25,25 @@ import type {
   CosmeticInventoryPage,
 } from '@/types/api';
 
-/** Kho cosmetic user đang sở hữu (mọi CLB, phân trang default 100). */
-export async function fetchMyCosmetics(): Promise<CosmeticInventoryPage> {
-  const data = await apiFetch<CosmeticInventoryPage>(
-    `/api/users/me/cosmetics${toQuery({ page: 1, pageSize: 100 })}`,
-  );
-  return data ?? { userId: 0, items: [], page: 1, pageSize: 100, totalItems: 0, totalPages: 0 };
+async function collectPages<TPage extends { items: unknown[]; page: number; totalPages: number }>(
+  load: (number: number) => Promise<TPage>,
+): Promise<TPage> {
+  const first = await load(1);
+  if (!Array.isArray(first?.items) || first.page !== 1 || !Number.isSafeInteger(first.totalPages) ||
+    first.totalPages < 0 || first.totalPages > 1000) throw new Error('Danh sách quà không hợp lệ.');
+  const items = [...first.items];
+  for (let number = 2; number <= first.totalPages; number += 1) {
+    const next = await load(number);
+    if (!Array.isArray(next?.items) || next.page !== number) throw new Error('Không tải được trang quà tiếp theo.');
+    items.push(...next.items);
+  }
+  return { ...first, items };
+}
+
+export function fetchMyCosmetics(): Promise<CosmeticInventoryPage> {
+  return collectPages((page) => apiFetch<CosmeticInventoryPage>(
+    `/api/users/me/cosmetics${toQuery({ page, pageSize: 100 })}`,
+  ));
 }
 
 /** Số dư CLUB_CREDIT của user trong một CLB. */
@@ -45,6 +58,22 @@ export async function fetchClubRewards(
 ): Promise<ClubRewardCatalogPage> {
   const query = toQuery({ page: params.page ?? 1, pageSize: params.pageSize ?? 20 });
   return apiFetch<ClubRewardCatalogPage>(`/api/clubs/${clubId}/rewards${query}`);
+}
+
+export function fetchAllClubRewards(clubId: number): Promise<ClubRewardCatalogPage> {
+  return collectPages((page) => fetchClubRewards(clubId, { page, pageSize: 100 }));
+}
+
+export type AvatarFramePreference = { frameId: string | null; version: string };
+const avatarFramePath = '/api/users/me/cosmetics/avatar-frame';
+
+export function fetchAvatarFrame() {
+  return apiFetch<AvatarFramePreference>(avatarFramePath);
+}
+
+export function equipAvatarFrame(frameId: string, expectedVersion: string) {
+  return apiFetch<AvatarFramePreference>(avatarFramePath, { method: 'PUT',
+    headers: { 'Idempotency-Key': randomUUID() }, body: { frameId, expectedVersion } });
 }
 
 export interface RedeemRewardInput {
@@ -103,17 +132,6 @@ export async function redeemReward(input: RedeemRewardInput): Promise<ClubReward
 //    duy nhất client biết trước. Không match → khung giữ khóa (trung thực).
 //  - Bỏ hẳn kho quà localStorage 200-point mock của web (theo plan).
 // ---------------------------------------------------------------------------
-
-/** Nhãn (lowercase) các cosmetic FRAME user đang sở hữu. */
-export function ownedFrameLabels(inventory: CosmeticInventoryPage | null): Set<string> {
-  const set = new Set<string>();
-  for (const item of inventory?.items ?? []) {
-    if (item.cosmetic.kind === 'FRAME') {
-      set.add(item.cosmetic.label.trim().toLowerCase());
-    }
-  }
-  return set;
-}
 
 /** Một reward: user đã sở hữu TẤT CẢ grant (cosmeticId) chưa? (server truth). */
 export function rewardFullyOwned(

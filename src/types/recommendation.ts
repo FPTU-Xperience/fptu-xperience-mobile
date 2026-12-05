@@ -26,10 +26,6 @@ export interface RecoHero {
   primaryCta: string;
   secondaryCta: string;
   miniCards: RecoMiniCard[];
-  socialProof: {
-    avatars: string[];
-    text: string;
-  };
 }
 
 export interface RecoQuickAction {

@@ -9,6 +9,7 @@ import type { ActivityDetail } from '@/types/activityDetail';
 type Props = {
   detail: ActivityDetail;
   onReloadSession: () => void;
+  onScan?: () => void;
 };
 
 function formatAttendanceTime(checkedInAtUtc: string | null, date: string): string {
@@ -29,11 +30,14 @@ function formatAttendanceStatus(status: string): string {
   return status || 'Đã ghi nhận';
 }
 
-export default function AssignmentTab({ detail, onReloadSession }: Props) {
+export default function AssignmentTab({ detail, onReloadSession, onScan }: Props) {
   return (
       <Card>
         <CardTitle icon={QrCode} title="Điểm danh của tôi" />
         <Text style={styles.sub}>Lịch sử điểm danh của bạn trong hoạt động này.</Text>
+        {onScan && <Pressable accessibilityRole="button" style={styles.reload} onPress={onScan}>
+          <Text style={styles.reloadText}>Quét mã QR điểm danh</Text>
+        </Pressable>}
 
         <View style={styles.attendBox}>
           <Text style={styles.attendCount}>{detail.attendance.count} lần điểm danh của bạn</Text>
