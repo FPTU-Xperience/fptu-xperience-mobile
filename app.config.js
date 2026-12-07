@@ -9,6 +9,17 @@ module.exports = {
     userInterfaceStyle: "automatic",
     android: {
       package: "vn.fptu.xperience.mobile",
+      intentFilters: [
+        {
+          action: "VIEW",
+          autoVerify: true,
+          category: ["BROWSABLE", "DEFAULT"],
+          data: [
+            { scheme: "https", host: "fptux-clubhub-ui.pages.dev", pathPrefix: "/club" },
+            { scheme: "https", host: "fptux-clubhub-ui.pages.dev", pathPrefix: "/activity" }
+          ]
+        }
+      ],
       adaptiveIcon: {
         backgroundColor: "#E6F4FE",
         foregroundImage: "./assets/images/android-icon-foreground.png",

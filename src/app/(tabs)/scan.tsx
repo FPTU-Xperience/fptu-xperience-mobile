@@ -1,5 +1,5 @@
 // app/(tabs)/scan.tsx
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 
@@ -7,16 +7,13 @@ import ScreenLayout from '@/components/common/ScreenLayout';
 import LocationCard from '@/components/scan/LocationCard';
 import ScannerPanel from '@/components/scan/ScannerPanel';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
-import { fetchPlaceInfo, submitCheckIn } from '@/services/scan';
-import { randomUUID } from 'expo-crypto';
-import { parseClubHubQr } from '@/services/attendanceQr';
+import { fetchPlaceInfo } from '@/services/scan';
+import { parsePublicClubHubQr } from '@/services/attendanceQr';
 import { getApiErrorMessage } from '@/services/apiClient';
-import type { Coordinates, PlaceInfo } from '@/types/scan';
+import type { PlaceInfo } from '@/types/scan';
 
 export default function ScanScreen() {
   const router = useRouter();
-  const { activityId } = useLocalSearchParams<{ activityId?: string }>();
-
   // Chỉ bật camera + GPS khi tab đang được focus
   const [focused, setFocused] = useState(false);
   // Khai báo trước useFocusEffect (cleanup bên trong có gọi setTorch(false)).
@@ -63,45 +60,14 @@ export default function ScanScreen() {
     setBusy(true);
 
     const release = () => { scanLock.current = false; setBusy(false); };
-    const openAttendance = (id: string) => {
-      navigating.current = true;
-      if (id === activityId && router.canGoBack()) router.back();
-      else router.push({ pathname: '/event/[id]', params: { id, tab: 'attendance' } });
-    };
     try {
-      const result = parseClubHubQr(code, Date.now(), process.env.EXPO_PUBLIC_CLUBHUB_URL);
+      const result = parsePublicClubHubQr(code);
+      navigating.current = true;
       if (result.kind === 'club') {
-        navigating.current = true;
-        if (result.id) router.push({ pathname: '/club/[id]', params: { id: result.id } });
-        else router.push('/allClubs');
-        return;
+        router.push({ pathname: '/club/[id]', params: { id: result.id } });
+      } else {
+        router.push({ pathname: '/event/[id]', params: { id: result.id } });
       }
-      if (result.kind === 'activity') {
-        navigating.current = true;
-        if (result.id) router.push({ pathname: '/event/[id]', params: { id: result.id } });
-        else router.push('/activity');
-        return;
-      }
-      if (result.kind === 'checkin') {
-        if (result.activityId) {
-          openAttendance(result.activityId);
-        } else {
-          Alert.alert('Quét mã điểm danh', 'Dùng mã QR của phiên do ban tổ chức cung cấp.',
-            [{ text: 'OK', onPress: release }], { cancelable: false });
-        }
-        return;
-      }
-      const qr = result.attendance;
-      if (activityId && String(qr.activityId) !== activityId) {
-        throw new Error('Mã QR thuộc hoạt động khác. Hãy quét mã của hoạt động đang xem.');
-      }
-      const coords: Coordinates | null = location.status === 'synced'
-        ? { latitude: location.latitude, longitude: location.longitude, accuracy: location.accuracy }
-        : null;
-      const checkIn = await submitCheckIn(qr.activityId, qr.sessionId, qr.challenge, coords, randomUUID());
-      Alert.alert(checkIn.success ? 'Điểm danh thành công' : 'Điểm danh thất bại', checkIn.message,
-        [{ text: 'OK', onPress: checkIn.success ? () => openAttendance(String(qr.activityId)) : release }],
-        { cancelable: false });
     } catch (issue) {
       navigating.current = false;
       Alert.alert('Không thể xử lý mã QR', getApiErrorMessage(issue),

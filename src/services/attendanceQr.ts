@@ -4,13 +4,42 @@ export interface AttendanceQr {
   challenge: string;
 }
 
-export type ClubHubQr =
-  | { kind: 'club'; id?: string }
-  | { kind: 'activity'; id?: string }
-  | { kind: 'checkin'; activityId?: string }
-  | { kind: 'attendance'; attendance: AttendanceQr };
+export type PublicClubHubQr =
+  | { kind: 'club'; id: string }
+  | { kind: 'activity'; id: string };
 
 const clubHubOrigin = 'https://fptux-clubhub-ui.pages.dev';
+
+function invalidPublicLink(): Error {
+  return new Error('Mã QR không chứa liên kết ClubHub hợp lệ.');
+}
+
+/** Parse only the two clean public URLs used by ClubHub QR codes. */
+export function parsePublicClubHubQr(text: string): PublicClubHubQr {
+  const code = text.trim();
+  if (code.length > 2048) throw invalidPublicLink();
+
+  let url: URL;
+  try {
+    url = new URL(code);
+  } catch {
+    throw invalidPublicLink();
+  }
+
+  if (url.origin !== clubHubOrigin || url.protocol !== 'https:' || url.username || url.password
+      || url.search || url.hash) {
+    throw invalidPublicLink();
+  }
+
+  const match = /^\/(club|activity)\/([1-9]\d*)$/.exec(url.pathname);
+  if (!match || !validId(match[2])) throw invalidPublicLink();
+  return { kind: match[1] as 'club' | 'activity', id: match[2] };
+}
+
+export type ClubHubQr =
+  | PublicClubHubQr
+  | { kind: 'checkin'; activityId?: string }
+  | { kind: 'attendance'; attendance: AttendanceQr };
 
 function validId(id: string): boolean {
   return /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id));
