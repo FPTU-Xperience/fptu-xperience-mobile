@@ -8,7 +8,8 @@ import LocationCard from '@/components/scan/LocationCard';
 import ScannerPanel from '@/components/scan/ScannerPanel';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
 import { fetchPlaceInfo } from '@/services/scan';
-import { parsePublicClubHubQr } from '@/services/attendanceQr';
+import { parseClubHubQr, parsePublicClubHubQr } from '@/services/attendanceQr';
+import { openClubHub } from '@/services/clubHubLinks';
 import { getApiErrorMessage } from '@/services/apiClient';
 import type { PlaceInfo } from '@/types/scan';
 
@@ -61,6 +62,15 @@ export default function ScanScreen() {
 
     const release = () => { scanLock.current = false; setBusy(false); };
     try {
+      if (/^https:\/\/[^/?#]+\/checkin\//.test(code.trim())) {
+        const attendance = parseClubHubQr(code, Date.now(), process.env.EXPO_PUBLIC_CLUBHUB_URL);
+        if (attendance.kind !== 'attendance-code') throw new Error('Mã QR điểm danh cá nhân không hợp lệ.');
+        navigating.current = true;
+        openClubHub(`/checkin/${attendance.activityId}?code=${encodeURIComponent(attendance.code)}`);
+        if (router.canGoBack()) router.back();
+        else router.replace('/activity');
+        return;
+      }
       const result = parsePublicClubHubQr(code);
       navigating.current = true;
       if (result.kind === 'club') {

@@ -1,9 +1,9 @@
 // app/event/[id].tsx
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import ClubHubAction from '@/components/common/ClubHubAction';
-import { shareClubHub } from '@/services/clubHubLinks';
+import { openClubHub, shareClubHub } from '@/services/clubHubLinks';
 
 import AssignmentTab from '@/components/event-detail/AssignmentTab';
 import BottomActionBar from '@/components/event-detail/BottomActionBar';
@@ -18,7 +18,7 @@ import RewardsTab from '@/components/event-detail/RewardsTab';
 import { DocumentsTab, MediaTab } from '@/components/event-detail/ResourceTabs';
 import ErrorState from '@/components/common/ErrorState';
 import { useApiState } from '@/hooks/useApiState';
-import { getApiErrorMessage } from '@/services/apiClient';
+import { apiFetch, getApiErrorMessage } from '@/services/apiClient';
 import {
   fetchActivityDetail,
   fetchActivityResources,
@@ -48,12 +48,10 @@ export default function EventDetailScreen() {
   const activityId = String(id ?? '');
 
   const [tab, setTab] = useState<DetailTabKey>(linkedTab === 'attendance' ? 'attendance' : 'overview');
-  const [registeredOverride, setRegisteredOverride] = useState<boolean | null>(null);
   const [registering, setRegistering] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
-  // Tổng quan + tài nguyên + điểm danh: 3 request song song, lỗi cục bộ
-  // (vd resources bị 403) không làm hỏng cả trang.
+  // Tài nguyên và điểm danh của người tham gia tải độc lập sau chi tiết.
   const [resourceError, setResourceError] = useState<string | null>(null);
   const { data, loading, error, hasError, retry } = useApiState(
     async () => {
@@ -66,7 +64,7 @@ export default function EventDetailScreen() {
           setResourceError(getApiErrorMessage(err));
           return { documents: [], media: [] };
         }),
-        fetchMyAttendance(activityId).catch(() => base.attendance),
+        base.isRegistered ? fetchMyAttendance(activityId).catch(() => base.attendance) : base.attendance,
       ]);
 
       return { ...base, documents: resources.documents, media: resources.media, attendance };
@@ -76,12 +74,33 @@ export default function EventDetailScreen() {
 
   const detail: ActivityDetail | null = data;
   const contest = useApiState(() => detail ? fetchContest(detail.id) : Promise.resolve(null), [detail?.id]);
-  const tabs = TABS.filter((item) => detail?.clubId !== 0 || !['assignments', 'recruitment'].includes(item.key));
-  if (contest.data?.enabled) tabs.push({ key: 'contest', label: 'Bảng xếp hạng' });
+  const registered = detail?.isRegistered === true;
+  const [availability, setAvailability] = useState<{ activityId: string; open: boolean }>();
+  const attendanceOpen = registered && availability?.activityId === activityId && availability.open;
+  useFocusEffect(useCallback(() => {
+    if (!registered) return;
+    let active = true;
+    let pending = false;
+    const refresh = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const result = await apiFetch<{ attendanceOpen?: boolean }>(`/api/v2/activities/${encodeURIComponent(activityId)}/sessions?page=1&pageSize=1`);
+        if (active) setAvailability({ activityId, open: result.attendanceOpen === true });
+      } catch {
+        if (active) setAvailability({ activityId, open: false });
+      } finally { pending = false; }
+    };
+    void refresh();
+    const timer = setInterval(refresh, 15000);
+    return () => { active = false; clearInterval(timer); };
+  }, [activityId, registered]));
+  const tabs = TABS.filter(({ key }) =>
+    (key !== 'attendance' || registered) &&
+    (detail?.clubId !== 0 || !['assignments', 'recruitment'].includes(key)),
+  ).map((item) => ({ ...item, badge: item.key === 'attendance' && attendanceOpen ? 'Đang mở' : undefined }));
+  if (contest.data?.enabled) tabs.push({ key: 'contest', label: 'Bảng xếp hạng', badge: undefined });
   const currentTab = tabs.some((item) => item.key === tab) ? tab : 'overview';
-  // null = chưa có thao tác cục bộ; dùng trạng thái authoritative từ detail API.
-  // Sau register/cancel, override ngay để UI phản hồi tức thì.
-  const registered = registeredOverride ?? detail?.isRegistered ?? false;
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -103,10 +122,7 @@ export default function EventDetailScreen() {
     setRegistering(true);
     try {
       const result = await registerForActivity(detail.id);
-      if (result.success) {
-        setRegisteredOverride(true);
-        retry();
-      }
+      if (result.success) retry();
       Alert.alert(result.success ? 'Đăng ký thành công' : 'Đăng ký thất bại', result.message);
     } catch (err) {
       Alert.alert('Đăng ký thất bại', getApiErrorMessage(err));
@@ -120,9 +136,11 @@ export default function EventDetailScreen() {
     setCancelling(true);
     try {
       const result = await cancelRegistration(detail.id, detail.registrationVersion);
-      if (result.success) setRegisteredOverride(false);
+      if (result.success) {
+        setTab((current) => current === 'attendance' ? 'overview' : current);
+        retry();
+      }
       Alert.alert(result.success ? 'Đã hủy đăng ký' : 'Hủy đăng ký thất bại', result.message);
-      if (result.success) retry();
     } catch (err) {
       Alert.alert('Hủy đăng ký thất bại', getApiErrorMessage(err));
     } finally {
@@ -200,8 +218,8 @@ export default function EventDetailScreen() {
             {currentTab === 'media' && <MediaTab items={detail.media} error={resourceError} />}
             {currentTab === 'contest' && contest.data?.enabled && <ContestTab contest={contest.data} />}
             {currentTab === 'attendance' && (
-              <AssignmentTab detail={detail} onReloadSession={reload}
-                onScan={registered ? () => router.push({ pathname: '/scan', params: { activityId: detail.id } }) : undefined} />
+              <AssignmentTab detail={detail} onReloadSession={reload} attendanceOpen={attendanceOpen}
+                onOpenCode={() => openClubHub(`/activities/${encodeURIComponent(detail.id)}?tab=attendance`)} />
             )}
             {(currentTab === 'assignments' || currentTab === 'recruitment') && <StaffingTab key={`${detail.id}:${currentTab}`} activityId={detail.id} mode={currentTab} />}
           </ScrollView>

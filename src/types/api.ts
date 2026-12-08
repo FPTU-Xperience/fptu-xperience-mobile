@@ -391,15 +391,6 @@ export interface ActivityResourceGallery {
   availability: string; // AVAILABLE | UNAVAILABLE
 }
 
-/** GET /api/activities/{id}/sessions/{sessionId}/attendance-challenge */
-export interface AttendanceChallengeResponse {
-  challenge: string;
-  issuedAt: string;
-  expiresAt: string;
-  serverTime: string;
-  sessionId: number;
-}
-
 // ============================ PROFILE / EXPERIENCE ============================
 
 /** GET /api/users/me/profile (shape theo CanonicalProfileEndpoints.Response) */
