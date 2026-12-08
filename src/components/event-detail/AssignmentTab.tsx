@@ -9,7 +9,8 @@ import type { ActivityDetail } from '@/types/activityDetail';
 type Props = {
   detail: ActivityDetail;
   onReloadSession: () => void;
-  onScan?: () => void;
+  attendanceOpen: boolean;
+  onOpenCode: () => void;
 };
 
 function formatAttendanceTime(checkedInAtUtc: string | null, date: string): string {
@@ -30,14 +31,18 @@ function formatAttendanceStatus(status: string): string {
   return status || 'Đã ghi nhận';
 }
 
-export default function AssignmentTab({ detail, onReloadSession, onScan }: Props) {
+export default function AssignmentTab({ detail, onReloadSession, attendanceOpen, onOpenCode }: Props) {
   return (
       <Card>
-        <CardTitle icon={QrCode} title="Điểm danh của tôi" />
-        <Text style={styles.sub}>Lịch sử điểm danh của bạn trong hoạt động này.</Text>
-        {onScan && <Pressable accessibilityRole="button" style={styles.reload} onPress={onScan}>
-          <Text style={styles.reloadText}>Quét mã QR điểm danh</Text>
-        </Pressable>}
+        <CardTitle icon={QrCode} title="Điểm danh" />
+        <View style={[styles.attendBox, !attendanceOpen && styles.inactiveCode]}>
+          <Text style={styles.attendCount}>Mã điểm danh cá nhân</Text>
+          <Text style={styles.sub}>{attendanceOpen ? 'Mở mã trên ClubHub để ban tổ chức quét.' : 'Chỉ lấy được mã trong giờ điểm danh.'}</Text>
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: !attendanceOpen }} disabled={!attendanceOpen}
+            style={styles.reload} onPress={onOpenCode}>
+            <Text style={[styles.reloadText, !attendanceOpen && styles.inactiveText]}>Mở mã điểm danh trên ClubHub</Text>
+          </Pressable>
+        </View>
 
         <View style={styles.attendBox}>
           <Text style={styles.attendCount}>{detail.attendance.count} lần điểm danh của bạn</Text>
@@ -69,6 +74,8 @@ export default function AssignmentTab({ detail, onReloadSession, onScan }: Props
 }
 
 const styles = StyleSheet.create({
+  inactiveCode: { backgroundColor: '#EDF0F3' },
+  inactiveText: { color: '#526171' },
   heading: { fontSize: 18, fontWeight: '800', color: '#111827' },
   sub: { fontSize: 13, lineHeight: 19, color: '#6B7280', marginTop: 6 },
   note: { fontSize: 12, fontStyle: 'italic', color: '#9CA3AF', marginTop: 8, lineHeight: 17 },

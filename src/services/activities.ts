@@ -8,7 +8,6 @@
 // - Điểm danh của tôi: GET /api/activities/{id}/my-attendance
 // - Đăng ký: POST /api/activities/{id}/participants   (body {} → dùng actor)
 // - Hủy đăng ký: POST /api/activities/{id}/registration/cancel
-// - Challenge điểm danh: GET /api/activities/{id}/sessions/{sessionId}/attendance-challenge
 //
 // Service trả về ĐÚNG kiểu UI trong `types/activity.ts` + `types/activityDetail.ts`
 // để component không phải đổi. Phần field API không trả (màu banner, icon…)
@@ -40,7 +39,6 @@ import type {
 } from '@/types/activityDetail';
 import type {
   ActivityResourceGallery,
-  AttendanceChallengeResponse,
   MyAttendancePage,
   ParticipantResult,
   StudentActivityItem,
@@ -340,17 +338,4 @@ export async function cancelRegistration(
         ? 'Đã hủy đăng ký hoạt động.'
         : 'Không thể hủy đăng ký.',
   };
-}
-
-/** GET /api/activities/{id}/sessions/{sessionId}/attendance-challenge */
-export async function fetchCheckInChallenge(
-  activityId: string,
-  sessionId: number,
-): Promise<AttendanceChallengeResponse | null> {
-  const aId = Number(activityId);
-  if (!Number.isFinite(aId) || !Number.isFinite(sessionId)) return null;
-
-  return apiFetch<AttendanceChallengeResponse>(
-    `/api/activities/${aId}/sessions/${sessionId}/attendance-challenge`,
-  );
 }
