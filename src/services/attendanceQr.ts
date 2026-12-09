@@ -8,6 +8,7 @@ export type ClubHubQr =
   | { kind: 'club'; id?: string }
   | { kind: 'activity'; id?: string }
   | { kind: 'checkin'; activityId?: string }
+  | { kind: 'attendance-code'; activityId: number; code: string }
   | { kind: 'attendance'; attendance: AttendanceQr };
 
 const clubHubOrigin = 'https://fptux-clubhub-ui.pages.dev';
@@ -31,7 +32,11 @@ export function parseClubHubQr(text: string, now = Date.now(), configuredOrigin?
   if (origin.toLowerCase() !== clubHubOrigin && origin.toLowerCase() !== trustedOrigin) throw new Error(invalidLink);
   if (id && !validId(id)) throw new Error(invalidLink);
   if (route === 'club' || route === 'activity') return { kind: route, id };
-  if (id) throw new Error(invalidLink);
+  if (id) {
+    const codes = new URLSearchParams(query).getAll('code');
+    if (fragment !== undefined || codes.length !== 1 || !/^[A-Za-z0-9_-]{43}$/.test(codes[0])) throw new Error(invalidLink);
+    return { kind: 'attendance-code', activityId: Number(id), code: codes[0] };
+  }
 
   const activityId = new URLSearchParams(query).get('activityId');
   if (activityId !== null && !validId(activityId)) throw new Error(invalidLink);

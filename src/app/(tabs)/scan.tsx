@@ -7,11 +7,11 @@ import ScreenLayout from '@/components/common/ScreenLayout';
 import LocationCard from '@/components/scan/LocationCard';
 import ScannerPanel from '@/components/scan/ScannerPanel';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
-import { fetchPlaceInfo, submitCheckIn } from '@/services/scan';
-import { randomUUID } from 'expo-crypto';
+import { fetchPlaceInfo } from '@/services/scan';
+import { openClubHub } from '@/services/clubHubLinks';
 import { parseClubHubQr } from '@/services/attendanceQr';
 import { getApiErrorMessage } from '@/services/apiClient';
-import type { Coordinates, PlaceInfo } from '@/types/scan';
+import type { PlaceInfo } from '@/types/scan';
 
 export default function ScanScreen() {
   const router = useRouter();
@@ -91,17 +91,15 @@ export default function ScanScreen() {
         }
         return;
       }
-      const qr = result.attendance;
-      if (activityId && String(qr.activityId) !== activityId) {
-        throw new Error('Mã QR thuộc hoạt động khác. Hãy quét mã của hoạt động đang xem.');
+      if (result.kind === 'attendance-code') {
+        if (activityId && String(result.activityId) !== activityId) throw new Error('Mã QR thuộc hoạt động khác.');
+        navigating.current = true;
+        openClubHub(`/checkin/${result.activityId}?code=${encodeURIComponent(result.code)}`);
+        if (router.canGoBack()) router.back();
+        else router.replace('/activity');
+        return;
       }
-      const coords: Coordinates | null = location.status === 'synced'
-        ? { latitude: location.latitude, longitude: location.longitude, accuracy: location.accuracy }
-        : null;
-      const checkIn = await submitCheckIn(qr.activityId, qr.sessionId, qr.challenge, coords, randomUUID());
-      Alert.alert(checkIn.success ? 'Điểm danh thành công' : 'Điểm danh thất bại', checkIn.message,
-        [{ text: 'OK', onPress: checkIn.success ? () => openAttendance(String(qr.activityId)) : release }],
-        { cancelable: false });
+      throw new Error('Mã QR cũ đã ngừng sử dụng. Sinh viên lấy mã cá nhân trong tab Điểm danh.');
     } catch (issue) {
       navigating.current = false;
       Alert.alert('Không thể xử lý mã QR', getApiErrorMessage(issue),
