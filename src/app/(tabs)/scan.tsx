@@ -9,8 +9,7 @@ import ScannerPanel from '@/components/scan/ScannerPanel';
 import SharedCheckInSheet from '@/components/scan/SharedCheckInSheet';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
 import { fetchPlaceInfo, previewSharedAttendance, redeemSharedAttendance, type SharedAttendancePreview } from '@/services/scan';
-import { parseClubHubQr, parsePublicClubHubQr } from '@/services/attendanceQr';
-import { openClubHub } from '@/services/clubHubLinks';
+import { parseClubHubQr } from '@/services/attendanceQr';
 import { getApiErrorMessage } from '@/services/apiClient';
 import type { PlaceInfo } from '@/types/scan';
 
@@ -68,16 +67,7 @@ export default function ScanScreen() {
 
     const release = () => { scanLock.current = false; setBusy(false); };
     try {
-      if (/^https:\/\/[^/?#]+\/checkin\//.test(code.trim())) {
-        const attendance = parseClubHubQr(code, Date.now(), process.env.EXPO_PUBLIC_CLUBHUB_URL);
-        if (attendance.kind !== 'attendance-code') throw new Error('Mã QR điểm danh cá nhân không hợp lệ.');
-        navigating.current = true;
-        openClubHub(`/checkin/${attendance.activityId}?code=${encodeURIComponent(attendance.code)}`);
-        if (router.canGoBack()) router.back();
-        else router.replace('/activity');
-        return;
-      }
-      const result = parseClubHubQr(code);
+      const result = parseClubHubQr(code, Date.now(), process.env.EXPO_PUBLIC_CLUBHUB_URL);
       if (result.kind === 'shared-attendance') {
         const sharedPreview = await previewSharedAttendance(result.activityId, result.code);
         setSharedCode(result.code);

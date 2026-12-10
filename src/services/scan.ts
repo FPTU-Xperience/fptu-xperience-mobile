@@ -1,8 +1,7 @@
-import type { Coordinates, PlaceInfo } from '@/types/scan';
+import type { CheckInResult, Coordinates, PlaceInfo } from '@/types/scan';
 
 import { randomUUID } from 'expo-crypto';
 import { apiFetch } from '@/services/apiClient';
-import type { CheckInResult } from '@/types/scan';
 
 /** Response của POST /api/activities/{id}/check-in. */
 interface CheckInResponse {
@@ -32,17 +31,20 @@ export interface SharedAttendancePreview {
   serverTime: string;
 }
 
-function validPreview(value: SharedAttendancePreview, activityId: number): boolean {
-  return value.activityId === activityId
-    && Number.isSafeInteger(value.sessionId) && value.sessionId > 0
-    && typeof value.title === 'string' && value.title.trim().length > 0
-    && typeof value.clubName === 'string'
-    && typeof value.location === 'string'
-    && ['ONLINE', 'ONSITE'].includes(value.mode)
-    && value.requiresLocation === (value.mode === 'ONSITE')
-    && Number.isFinite(Date.parse(value.startTime))
-    && Number.isFinite(Date.parse(value.endTime))
-    && Number.isFinite(Date.parse(value.expiresAt));
+function validPreview(value: unknown, activityId: number): value is SharedAttendancePreview {
+  if (typeof value !== 'object' || value === null) return false;
+  const preview = value as Record<string, unknown>;
+  return preview.activityId === activityId
+    && Number.isSafeInteger(preview.sessionId) && (preview.sessionId as number) > 0
+    && typeof preview.title === 'string' && preview.title.trim().length > 0
+    && typeof preview.clubName === 'string'
+    && typeof preview.location === 'string'
+    && (preview.mode === 'ONLINE' || preview.mode === 'ONSITE')
+    && preview.requiresLocation === (preview.mode === 'ONSITE')
+    && typeof preview.startTime === 'string' && Number.isFinite(Date.parse(preview.startTime))
+    && typeof preview.endTime === 'string' && Number.isFinite(Date.parse(preview.endTime))
+    && typeof preview.expiresAt === 'string' && Number.isFinite(Date.parse(preview.expiresAt))
+    && typeof preview.serverTime === 'string' && Number.isFinite(Date.parse(preview.serverTime));
 }
 
 /** Kiểm tra QR dùng chung trước khi hiện xác nhận cho sinh viên. */
@@ -50,7 +52,7 @@ export async function previewSharedAttendance(
   activityId: number,
   code: string,
 ): Promise<SharedAttendancePreview> {
-  const preview = await apiFetch<SharedAttendancePreview>(
+  const preview = await apiFetch<unknown>(
     `/api/activities/${activityId}/preview-shared-attendance-code`,
     { method: 'POST', body: { code } },
   );
