@@ -6,8 +6,9 @@ import { Alert, Linking } from 'react-native';
 import ScreenLayout from '@/components/common/ScreenLayout';
 import LocationCard from '@/components/scan/LocationCard';
 import ScannerPanel from '@/components/scan/ScannerPanel';
+import SharedCheckInSheet from '@/components/scan/SharedCheckInSheet';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
-import { fetchPlaceInfo } from '@/services/scan';
+import { fetchPlaceInfo, previewSharedAttendance, redeemSharedAttendance, type SharedAttendancePreview } from '@/services/scan';
 import { parseClubHubQr, parsePublicClubHubQr } from '@/services/attendanceQr';
 import { openClubHub } from '@/services/clubHubLinks';
 import { getApiErrorMessage } from '@/services/apiClient';
@@ -20,6 +21,11 @@ export default function ScanScreen() {
   // Khai báo trước useFocusEffect (cleanup bên trong có gọi setTorch(false)).
   const [torch, setTorch] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [sharedCode, setSharedCode] = useState<string | null>(null);
+  const [preview, setPreview] = useState<SharedAttendancePreview | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [sheetError, setSheetError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const scanLock = useRef(false);
   const navigating = useRef(false);
   useFocusEffect(
@@ -71,7 +77,16 @@ export default function ScanScreen() {
         else router.replace('/activity');
         return;
       }
-      const result = parsePublicClubHubQr(code);
+      const result = parseClubHubQr(code);
+      if (result.kind === 'shared-attendance') {
+        const sharedPreview = await previewSharedAttendance(result.activityId, result.code);
+        setSharedCode(result.code);
+        setPreview(sharedPreview);
+        setSheetError(null);
+        setSuccessMessage(null);
+        return;
+      }
+      if (result.kind !== 'club' && result.kind !== 'activity') throw new Error('Hãy quét QR điểm danh do ban tổ chức hiển thị.');
       navigating.current = true;
       if (result.kind === 'club') {
         router.push({ pathname: '/club/[id]', params: { id: result.id } });
@@ -82,6 +97,33 @@ export default function ScanScreen() {
       navigating.current = false;
       Alert.alert('Không thể xử lý mã QR', getApiErrorMessage(issue),
         [{ text: 'Thử lại', onPress: release }], { cancelable: false });
+    }
+  };
+
+  const closeSheet = () => {
+    if (confirming) return;
+    setPreview(null);
+    setSharedCode(null);
+    setSheetError(null);
+    setSuccessMessage(null);
+    scanLock.current = false;
+    setBusy(false);
+  };
+
+  const confirmSharedCheckIn = async () => {
+    if (!preview || !sharedCode || confirming) return;
+    const coords = location.status === 'synced'
+      ? { latitude: location.latitude, longitude: location.longitude, accuracy: location.accuracy }
+      : null;
+    setConfirming(true);
+    setSheetError(null);
+    try {
+      const result = await redeemSharedAttendance(preview.activityId, sharedCode, coords);
+      setSuccessMessage(result.message);
+    } catch (issue) {
+      setSheetError(getApiErrorMessage(issue));
+    } finally {
+      setConfirming(false);
     }
   };
 
@@ -109,6 +151,16 @@ export default function ScanScreen() {
         location={location}
         place={place}
         onOpenSettings={() => Linking.openSettings()}
+      />
+
+      <SharedCheckInSheet
+        preview={preview}
+        location={location}
+        confirming={confirming}
+        successMessage={successMessage}
+        error={sheetError}
+        onConfirm={confirmSharedCheckIn}
+        onClose={closeSheet}
       />
 
       {/* <Pressable style={styles.help}>

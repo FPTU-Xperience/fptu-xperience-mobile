@@ -40,6 +40,7 @@ export type ClubHubQr =
   | PublicClubHubQr
   | { kind: 'checkin'; activityId?: string }
   | { kind: 'attendance-code'; activityId: number; code: string }
+  | { kind: 'shared-attendance'; activityId: number; code: string }
   | { kind: 'attendance'; attendance: AttendanceQr };
 
 function validId(id: string): boolean {
