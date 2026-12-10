@@ -24,8 +24,10 @@ test('public QR links resolve to the intended Mobile detail or directory', () =>
   assert.equal(parseClubHubQr(`${origin}/checkin`).kind, 'checkin');
   assert.deepEqual(parseClubHubQr(`${origin}/checkin?activityId=101`), { kind: 'checkin', activityId: '101' });
   assert.deepEqual(parseClubHubQr('https://club.example.org/club/20', 0, 'https://club.example.org/'), { kind: 'club', id: '20' });
+  const sharedCode = 'a'.repeat(43);
+  assert.deepEqual(parseClubHubQr(`${origin}/checkin/1208?code=${sharedCode}`), { kind: 'shared-attendance', activityId: 1208, code: sharedCode });
   for (const url of ['https://example.org/club/20', `${origin}/club/0`, `${origin}/activity/9007199254740992`,
-    `${origin}/checkin?activityId=abc`, `${origin}/checkin/101`, `${origin}/checkin#other=123`]) {
+    `${origin}/checkin?activityId=abc`, `${origin}/checkin/101`, `${origin}/checkin/101?code=short`, `${origin}/checkin/101?code=${sharedCode}&code=${sharedCode}`, `${origin}/checkin#other=123`]) {
     assert.throws(() => parseClubHubQr(url), /hợp lệ/);
   }
 });
