@@ -1,6 +1,9 @@
 // components/event-detail/AssignmentTab.tsx
 import { QrCode } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { selfCheckIn, type OpenSession } from '@/services/scan';
+import { getApiErrorMessage } from '@/services/apiClient';
 
 import Card from '@/components/common/Card';
 import CardTitle from '@/components/common/CardTitle';
@@ -9,8 +12,8 @@ import type { ActivityDetail } from '@/types/activityDetail';
 type Props = {
   detail: ActivityDetail;
   onReloadSession: () => void;
-  attendanceOpen: boolean;
-  onOpenCode: () => void;
+  sessions: OpenSession[];
+  loadError?: string;
 };
 
 function formatAttendanceTime(checkedInAtUtc: string | null, date: string): string {
@@ -31,18 +34,34 @@ function formatAttendanceStatus(status: string): string {
   return status || 'Đã ghi nhận';
 }
 
-export default function AssignmentTab({ detail, onReloadSession, attendanceOpen, onOpenCode }: Props) {
+export default function AssignmentTab({ detail, onReloadSession, sessions, loadError }: Props) {
+  const lock = useRef(false);
+  const [busy, setBusy] = useState<number>();
+  const [completed, setCompleted] = useState<number[]>([]);
+  const checkIn = async (session: OpenSession) => {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(session.id);
+    try {
+      await selfCheckIn(detail.id, session);
+      setCompleted(ids => [...ids, session.id]);
+      Alert.alert('Đã điểm danh', `Đã ghi nhận bạn có mặt ở phiên #${session.id}.`);
+    } catch (err) { Alert.alert('Chưa thể điểm danh', getApiErrorMessage(err)); }
+    finally { lock.current = false; setBusy(undefined); onReloadSession(); }
+  };
+  const available = sessions.filter(s => !completed.includes(s.id));
   return (
       <Card>
         <CardTitle icon={QrCode} title="Điểm danh" />
-        <View style={[styles.attendBox, !attendanceOpen && styles.inactiveCode]}>
-          <Text style={styles.attendCount}>Mã điểm danh cá nhân</Text>
-          <Text style={styles.sub}>{attendanceOpen ? 'Mở mã trên ClubHub để ban tổ chức quét.' : 'Chỉ lấy được mã trong giờ điểm danh.'}</Text>
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: !attendanceOpen }} disabled={!attendanceOpen}
-            style={styles.reload} onPress={onOpenCode}>
-            <Text style={[styles.reloadText, !attendanceOpen && styles.inactiveText]}>Mở mã điểm danh trên ClubHub</Text>
+        {loadError && <Text style={styles.sub}>{loadError}</Text>}
+        {!loadError && !available.length && <Text style={styles.sub}>Không có phiên đang chờ bạn điểm danh.</Text>}
+        {available.map(session => <View style={styles.attendBox} key={session.id}>
+          <Text style={styles.attendCount}>Phiên #{session.id} · {session.mode === 'ONSITE' ? 'Trực tiếp' : 'Trực tuyến'}</Text>
+          <Text style={styles.sub}>{session.mode === 'ONSITE' ? 'App sẽ kiểm tra vị trí khi bạn điểm danh.' : 'Phiên này không yêu cầu vị trí.'}</Text>
+          <Pressable accessibilityRole="button" disabled={busy !== undefined} style={styles.reload} onPress={() => void checkIn(session)}>
+            <Text style={styles.reloadText}>{busy === session.id ? 'Đang điểm danh…' : 'Điểm danh'}</Text>
           </Pressable>
-        </View>
+        </View>)}
 
         <View style={styles.attendBox}>
           <Text style={styles.attendCount}>{detail.attendance.count} lần điểm danh của bạn</Text>

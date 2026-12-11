@@ -1,21 +1,18 @@
 // app/(tabs)/scan.tsx
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 
 import ScreenLayout from '@/components/common/ScreenLayout';
-import LocationCard from '@/components/scan/LocationCard';
 import ScannerPanel from '@/components/scan/ScannerPanel';
 import SharedCheckInSheet from '@/components/scan/SharedCheckInSheet';
-import { useCurrentLocation } from '@/hooks/useCurrentLocation';
-import { fetchPlaceInfo, previewSharedAttendance, redeemSharedAttendance, type SharedAttendancePreview } from '@/services/scan';
+import { previewSharedAttendance, redeemSharedAttendance, type SharedAttendancePreview } from '@/services/scan';
 import { parseClubHubQr } from '@/services/attendanceQr';
 import { getApiErrorMessage } from '@/services/apiClient';
-import type { PlaceInfo } from '@/types/scan';
 
 export default function ScanScreen() {
   const router = useRouter();
-  // Chỉ bật camera + GPS khi tab đang được focus
+  // Chỉ bật camera khi tab đang được focus.
   const [focused, setFocused] = useState(false);
   // Khai báo trước useFocusEffect (cleanup bên trong có gọi setTorch(false)).
   const [torch, setTorch] = useState(false);
@@ -42,23 +39,6 @@ export default function ScanScreen() {
     }, []),
   );
 
-  const location = useCurrentLocation(focused);
-  const [place, setPlace] = useState<PlaceInfo | null>(null);
-
-  const lat = location.status === 'synced' ? location.latitude : null;
-  const lng = location.status === 'synced' ? location.longitude : null;
-
-  // No fabricated place or activity name when reverse geocoding is unavailable.
-  useEffect(() => {
-    if (lat === null || lng === null) return;
-    let cancelled = false;
-    fetchPlaceInfo({ latitude: lat, longitude: lng, accuracy: null }).then((p) => {
-      if (!cancelled) setPlace(p);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [lat, lng]);
 
   const handleCode = async (code: string) => {
     if (scanLock.current) return;
@@ -76,7 +56,7 @@ export default function ScanScreen() {
         setSuccessMessage(null);
         return;
       }
-      if (result.kind !== 'club' && result.kind !== 'activity') throw new Error('Hãy quét QR điểm danh do ban tổ chức hiển thị.');
+      if (result.kind !== 'club' && result.kind !== 'activity') throw new Error('Hãy tạo mã cá nhân trong tab Điểm danh trên web rồi quét lại.');
       navigating.current = true;
       if (result.kind === 'club') {
         router.push({ pathname: '/club/[id]', params: { id: result.id } });
@@ -102,13 +82,10 @@ export default function ScanScreen() {
 
   const confirmSharedCheckIn = async () => {
     if (!preview || !sharedCode || confirming) return;
-    const coords = location.status === 'synced'
-      ? { latitude: location.latitude, longitude: location.longitude, accuracy: location.accuracy }
-      : null;
     setConfirming(true);
     setSheetError(null);
     try {
-      const result = await redeemSharedAttendance(preview.activityId, sharedCode, coords);
+      const result = await redeemSharedAttendance(preview.activityId, sharedCode, preview.mode);
       setSuccessMessage(result.message);
     } catch (issue) {
       setSheetError(getApiErrorMessage(issue));
@@ -137,15 +114,8 @@ export default function ScanScreen() {
         onScan={handleCode}
       />
 
-      <LocationCard
-        location={location}
-        place={place}
-        onOpenSettings={() => Linking.openSettings()}
-      />
-
       <SharedCheckInSheet
         preview={preview}
-        location={location}
         confirming={confirming}
         successMessage={successMessage}
         error={sheetError}

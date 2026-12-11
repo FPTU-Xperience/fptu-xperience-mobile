@@ -3,7 +3,8 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import ClubHubAction from '@/components/common/ClubHubAction';
-import { openClubHub, shareClubHub } from '@/services/clubHubLinks';
+import { shareClubHub } from '@/services/clubHubLinks';
+import type { OpenSession } from '@/services/scan';
 
 import AssignmentTab from '@/components/event-detail/AssignmentTab';
 import BottomActionBar from '@/components/event-detail/BottomActionBar';
@@ -75,26 +76,38 @@ export default function EventDetailScreen() {
   const detail: ActivityDetail | null = data;
   const contest = useApiState(() => detail ? fetchContest(detail.id) : Promise.resolve(null), [detail?.id]);
   const registered = detail?.isRegistered === true;
-  const [availability, setAvailability] = useState<{ activityId: string; open: boolean }>();
-  const attendanceOpen = registered && availability?.activityId === activityId && availability.open;
+  const [availability, setAvailability] = useState<{ activityId: string; sessions: OpenSession[]; error?: string }>();
+  const [revision, setRevision] = useState(0);
+  const sessions = registered && availability?.activityId === activityId ? availability.sessions : [];
+  const attendanceOpen = sessions.length > 0;
   useFocusEffect(useCallback(() => {
     if (!registered) return;
     let active = true;
     let pending = false;
+    let deadline: ReturnType<typeof setTimeout>;
     const refresh = async () => {
       if (pending) return;
       pending = true;
       try {
-        const result = await apiFetch<{ attendanceOpen?: boolean }>(`/api/v2/activities/${encodeURIComponent(activityId)}/sessions?page=1&pageSize=1`);
-        if (active) setAvailability({ activityId, open: result.attendanceOpen === true });
-      } catch {
-        if (active) setAvailability({ activityId, open: false });
+        const started = Date.now();
+        const result = await apiFetch<{ availableSessions: OpenSession[]; asOf: string }>(`/api/v2/activities/${encodeURIComponent(activityId)}/sessions?page=1&pageSize=1`);
+        if (!active) return;
+        clearTimeout(deadline);
+        const serverNow = Date.parse(result.asOf) + Date.now() - started;
+        const open = result.availableSessions.filter(s => Date.parse(s.closesAt) > serverNow);
+        setAvailability({ activityId, sessions: open });
+        if (open.length) deadline = setTimeout(() => {
+          setAvailability({ activityId, sessions: [] });
+          void refresh();
+        }, Math.min(...open.map(s => Date.parse(s.closesAt) - serverNow)));
+      } catch (err) {
+        if (active) setAvailability({ activityId, sessions: [], error: getApiErrorMessage(err) });
       } finally { pending = false; }
     };
     void refresh();
     const timer = setInterval(refresh, 15000);
-    return () => { active = false; clearInterval(timer); };
-  }, [activityId, registered]));
+    return () => { active = false; clearInterval(timer); clearTimeout(deadline); };
+  }, [activityId, registered, revision]));
   const tabs = TABS.filter(({ key }) =>
     (key !== 'attendance' || registered) &&
     (detail?.clubId !== 0 || !['assignments', 'recruitment'].includes(key)),
@@ -160,7 +173,7 @@ export default function EventDetailScreen() {
     );
   };
 
-  const reload = useCallback(() => retry(), [retry]);
+  const reload = useCallback(() => { setRevision(v => v + 1); retry(); }, [retry]);
   const canCancel =
     registered &&
     detail?.canCancelRegistration === true &&
@@ -218,8 +231,8 @@ export default function EventDetailScreen() {
             {currentTab === 'media' && <MediaTab items={detail.media} error={resourceError} />}
             {currentTab === 'contest' && contest.data?.enabled && <ContestTab contest={contest.data} />}
             {currentTab === 'attendance' && (
-              <AssignmentTab detail={detail} onReloadSession={reload} attendanceOpen={attendanceOpen}
-                onOpenCode={() => openClubHub(`/activities/${encodeURIComponent(detail.id)}?tab=attendance`)} />
+              <AssignmentTab key={detail.id} detail={detail} onReloadSession={reload} sessions={sessions}
+                loadError={availability?.activityId === activityId ? availability.error : undefined} />
             )}
             {(currentTab === 'assignments' || currentTab === 'recruitment') && <StaffingTab key={`${detail.id}:${currentTab}`} activityId={detail.id} mode={currentTab} />}
           </ScrollView>

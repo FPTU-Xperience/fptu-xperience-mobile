@@ -3,11 +3,9 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { SharedAttendancePreview } from '@/services/scan';
-import type { LocationState } from '@/types/scan';
 
 type Props = {
   preview: SharedAttendancePreview | null;
-  location: LocationState;
   confirming: boolean;
   successMessage: string | null;
   error: string | null;
@@ -22,13 +20,10 @@ function dateTime(value: string): string {
     : 'Chưa xác định';
 }
 
-export default function SharedCheckInSheet({ preview, location, confirming, successMessage, error, onConfirm, onClose }: Props) {
+export default function SharedCheckInSheet({ preview, confirming, successMessage, error, onConfirm, onClose }: Props) {
   const needsLocation = preview?.requiresLocation === true;
-  const ready = !needsLocation || location.status === 'synced';
   const locationHint = needsLocation
-    ? location.status === 'synced'
-      ? 'Vị trí đã sẵn sàng để xác minh.'
-      : 'Hoạt động trực tiếp yêu cầu vị trí GPS trước khi xác nhận.'
+    ? 'Khi bạn xác nhận, app sẽ dùng GPS để kiểm tra vị trí điểm danh.'
     : 'Hoạt động trực tuyến không yêu cầu vị trí.';
 
   return (
@@ -63,8 +58,8 @@ export default function SharedCheckInSheet({ preview, location, confirming, succ
                 <Detail icon={preview.mode === 'ONLINE' ? <Wifi size={16} color="#F97316" /> : <Clock3 size={16} color="#F97316" />} label="Hình thức" value={preview.mode === 'ONSITE' ? 'Trực tiếp' : 'Trực tuyến'} />
               </View>
 
-              <View style={[styles.locationNote, !ready && styles.locationNoteWarning]}>
-                <Text style={[styles.locationNoteText, !ready && styles.locationNoteTextWarning]}>{locationHint}</Text>
+              <View style={styles.locationNote}>
+                <Text style={styles.locationNoteText}>{locationHint}</Text>
               </View>
               {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -72,8 +67,8 @@ export default function SharedCheckInSheet({ preview, location, confirming, succ
                 <Pressable style={styles.cancelButton} disabled={confirming} onPress={onClose}>
                   <Text style={styles.cancelButtonText}>Hủy</Text>
                 </Pressable>
-                <Pressable style={[styles.primaryButton, (!ready || confirming) && styles.primaryButtonDisabled]} disabled={!ready || confirming} onPress={onConfirm}>
-                  {confirming ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryButtonText}>Check In</Text>}
+                <Pressable style={[styles.primaryButton, confirming && styles.primaryButtonDisabled]} disabled={confirming} onPress={onConfirm}>
+                  {confirming ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryButtonText}>Điểm danh</Text>}
                 </Pressable>
               </View>
             </>

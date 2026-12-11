@@ -1,6 +1,7 @@
 import type { CheckInResult, Coordinates, PlaceInfo } from '@/types/scan';
 
 import { randomUUID } from 'expo-crypto';
+import * as Location from 'expo-location';
 import { apiFetch } from '@/services/apiClient';
 
 /** Response của POST /api/activities/{id}/check-in. */
@@ -29,6 +30,25 @@ export interface SharedAttendancePreview {
   requiresLocation: boolean;
   expiresAt: string;
   serverTime: string;
+}
+
+export async function attendanceLocation(mode: 'ONLINE' | 'ONSITE') {
+  if (mode === 'ONLINE') return null;
+  const permission = await Location.requestForegroundPermissionsAsync();
+  if (!permission.granted) throw new Error('Hãy cho phép app dùng vị trí trong Cài đặt để điểm danh trực tiếp.');
+  const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+  if (coords.accuracy == null || coords.accuracy <= 0) throw new Error('Chưa lấy được vị trí chính xác. Hãy bật GPS và thử lại.');
+  return { latitude: coords.latitude, longitude: coords.longitude, accuracyMeters: coords.accuracy };
+}
+
+export interface OpenSession { id: number; mode: 'ONLINE' | 'ONSITE'; closesAt: string }
+
+export async function selfCheckIn(activityId: string, session: OpenSession) {
+  const location = await attendanceLocation(session.mode);
+  const result = await apiFetch<CheckInResponse>(`/api/activities/${encodeURIComponent(activityId)}/sessions/${session.id}/self-check-in`,
+    { method: 'POST', body: { location }, headers: { 'Idempotency-Key': randomUUID() } });
+  if (result.status !== 'VERIFIED' || result.activityId !== Number(activityId) || result.sessionId !== session.id)
+    throw new Error('Máy chủ chưa xác nhận điểm danh. Hãy tải lại phiên.');
 }
 
 function validPreview(value: unknown, activityId: number): value is SharedAttendancePreview {
@@ -64,11 +84,9 @@ export async function previewSharedAttendance(
 export async function redeemSharedAttendance(
   activityId: number,
   code: string,
-  coords: Coordinates | null,
+  mode: 'ONLINE' | 'ONSITE',
 ): Promise<CheckInResult> {
-  const location = coords && coords.accuracy !== null && Number.isFinite(coords.accuracy) && coords.accuracy >= 0
-    ? { latitude: coords.latitude, longitude: coords.longitude, accuracyMeters: coords.accuracy }
-    : null;
+  const location = await attendanceLocation(mode);
   const result = await apiFetch<CheckInResponse>(
     `/api/activities/${activityId}/redeem-shared-attendance-code`,
     { method: 'POST', body: { code, location }, headers: { 'Idempotency-Key': randomUUID() } },

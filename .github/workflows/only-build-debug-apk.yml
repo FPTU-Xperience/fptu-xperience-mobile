@@ -76,6 +76,7 @@ jobs:
 
       - name: Validate mobile contracts
         run: |
+          npx expo customize tsconfig.json
           npm run lint
           npx tsc --noEmit
 

@@ -278,8 +278,9 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   REGISTRATION_REQUIRED: 'Bạn cần đăng ký trước khi điểm danh.',
   // Check-in / attendance
   ATTENDANCE_CLOSED: 'Phiên điểm danh đã đóng.',
-  INVALID_ATTENDANCE_CHALLENGE: 'Mã QR không hợp lệ hoặc hết hạn. Vui lòng quét lại.',
-  LOCATION_OUTSIDE_POLICY: 'Bạn không nằm trong phạm vi điểm danh. Hãy đứng gần địa điểm hơn.',
+  INVALID_ATTENDANCE_CHALLENGE: 'Mã không hợp lệ hoặc đã hết hạn. Với mã cá nhân, hãy tạo mã mới bằng cùng tài khoản trên web.',
+  ATTENDANCE_CODE_USED: 'Phiên này đã có kết quả điểm danh. Hãy tải lại tab Điểm danh.',
+  LOCATION_OUTSIDE_POLICY: 'Chưa xác nhận được bạn ở trong bán kính điểm danh. Hãy bật vị trí chính xác và thử lại tại địa điểm của phiên.',
   ATTENDANCE_REVOKED: 'Lượt điểm danh này đã bị thu hồi và không thể khôi phục.',
   QR_REQUIRED: 'Thiếu mã điểm danh (sessionId + challenge).',
   ATTENDANCE_UNCONFIGURED: 'Hệ thống điểm danh chưa được cấu hình. Vui lòng thử lại sau.',

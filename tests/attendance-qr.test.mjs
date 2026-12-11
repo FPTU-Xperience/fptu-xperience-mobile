@@ -16,6 +16,12 @@ test('mobile accepts the exact ClubHub payload and preserves the server signatur
 
 const origin = 'https://fptux-clubhub-ui.pages.dev';
 
+test('a personal web QR reaches the mobile preview with its opaque code intact', () => {
+  const code = 's'.repeat(41) + '-_';
+  assert.deepEqual(parseClubHubQr(`${origin}/checkin/1215?code=${code}&flow=self`),
+    { kind: 'shared-attendance', activityId: 1215, code });
+});
+
 test('public QR links resolve to the intended Mobile detail or directory', () => {
   assert.deepEqual(parseClubHubQr(`${origin}/club/20`), { kind: 'club', id: '20' });
   assert.deepEqual(parseClubHubQr(`${origin}/activity/101`), { kind: 'activity', id: '101' });
