@@ -19,7 +19,7 @@ import RewardsTab from '@/components/event-detail/RewardsTab';
 import { DocumentsTab, MediaTab } from '@/components/event-detail/ResourceTabs';
 import ErrorState from '@/components/common/ErrorState';
 import { useApiState } from '@/hooks/useApiState';
-import { apiFetch, getApiErrorMessage } from '@/services/apiClient';
+import { ApiError, apiFetch, getApiErrorMessage } from '@/services/apiClient';
 import {
   fetchActivityDetail,
   fetchActivityResources,
@@ -76,12 +76,12 @@ export default function EventDetailScreen() {
   const detail: ActivityDetail | null = data;
   const contest = useApiState(() => detail ? fetchContest(detail.id) : Promise.resolve(null), [detail?.id]);
   const registered = detail?.isRegistered === true;
-  const [availability, setAvailability] = useState<{ activityId: string; sessions: OpenSession[]; error?: string }>();
-  const [revision, setRevision] = useState(0);
-  const sessions = registered && availability?.activityId === activityId ? availability.sessions : [];
+  const [availability, setAvailability] = useState<{ activityId: string; sessions: OpenSession[]; operator?: boolean; error?: string }>();
+  const operator = availability?.activityId === activityId && availability.operator === true;
+  const sessions = availability?.activityId === activityId ? availability.sessions : [];
   const attendanceOpen = sessions.length > 0;
   useFocusEffect(useCallback(() => {
-    if (!registered) return;
+    if (!detail) return;
     let active = true;
     let pending = false;
     let deadline: ReturnType<typeof setTimeout>;
@@ -90,12 +90,22 @@ export default function EventDetailScreen() {
       pending = true;
       try {
         const started = Date.now();
-        const result = await apiFetch<{ availableSessions: OpenSession[]; asOf: string }>(`/api/v2/activities/${encodeURIComponent(activityId)}/sessions?page=1&pageSize=1`);
+        type List = { availableSessions: OpenSession[]; asOf: string };
+        const [participant, organizer] = await Promise.all([
+          registered ? apiFetch<List>(`/api/v2/activities/${encodeURIComponent(activityId)}/sessions?page=1&pageSize=1`) : null,
+          apiFetch<List>(`/api/activities/${encodeURIComponent(activityId)}/sessions/operator`).catch((e: unknown) => {
+            if (e instanceof ApiError && e.status === 403) return null;
+            throw e;
+          }),
+        ]);
         if (!active) return;
         clearTimeout(deadline);
-        const serverNow = Date.parse(result.asOf) + Date.now() - started;
-        const open = result.availableSessions.filter(s => Date.parse(s.closesAt) > serverNow);
-        setAvailability({ activityId, sessions: open });
+        const serverNow = Date.parse((organizer || participant)?.asOf || '') + Date.now() - started;
+        const rows = new Map<number, OpenSession>();
+        for (const row of participant?.availableSessions || []) rows.set(row.id, { ...row, participant: true });
+        for (const row of organizer?.availableSessions || []) rows.set(row.id, { ...rows.get(row.id), ...row, operator: true });
+        const open = [...rows.values()].filter(s => Date.parse(s.closesAt) > serverNow);
+        setAvailability({ activityId, sessions: open, operator: !!organizer });
         if (open.length) deadline = setTimeout(() => {
           setAvailability({ activityId, sessions: [] });
           void refresh();
@@ -107,9 +117,9 @@ export default function EventDetailScreen() {
     void refresh();
     const timer = setInterval(refresh, 15000);
     return () => { active = false; clearInterval(timer); clearTimeout(deadline); };
-  }, [activityId, registered, revision]));
+  }, [activityId, registered, detail]));
   const tabs = TABS.filter(({ key }) =>
-    (key !== 'attendance' || registered) &&
+    (key !== 'attendance' || registered || operator) &&
     (detail?.clubId !== 0 || !['assignments', 'recruitment'].includes(key)),
   ).map((item) => ({ ...item, badge: item.key === 'attendance' && attendanceOpen ? 'Đang mở' : undefined }));
   if (contest.data?.enabled) tabs.push({ key: 'contest', label: 'Bảng xếp hạng', badge: undefined });
@@ -173,7 +183,7 @@ export default function EventDetailScreen() {
     );
   };
 
-  const reload = useCallback(() => { setRevision(v => v + 1); retry(); }, [retry]);
+  const reload = retry;
   const canCancel =
     registered &&
     detail?.canCancelRegistration === true &&

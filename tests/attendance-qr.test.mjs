@@ -18,8 +18,8 @@ const origin = 'https://fptux-clubhub-ui.pages.dev';
 
 test('a personal web QR reaches the mobile preview with its opaque code intact', () => {
   const code = 's'.repeat(41) + '-_';
-  assert.deepEqual(parseClubHubQr(`${origin}/checkin/1215?code=${code}&flow=self`),
-    { kind: 'shared-attendance', activityId: 1215, code });
+  assert.deepEqual(parseClubHubQr(`${origin}/checkin/1215?code=${code}`),
+    { kind: 'personal-attendance', activityId: 1215, code });
 });
 
 test('public QR links resolve to the intended Mobile detail or directory', () => {
@@ -31,7 +31,7 @@ test('public QR links resolve to the intended Mobile detail or directory', () =>
   assert.deepEqual(parseClubHubQr(`${origin}/checkin?activityId=101`), { kind: 'checkin', activityId: '101' });
   assert.deepEqual(parseClubHubQr('https://club.example.org/club/20', 0, 'https://club.example.org/'), { kind: 'club', id: '20' });
   const sharedCode = 'a'.repeat(43);
-  assert.deepEqual(parseClubHubQr(`${origin}/checkin/1208?code=${sharedCode}`), { kind: 'shared-attendance', activityId: 1208, code: sharedCode });
+  assert.deepEqual(parseClubHubQr(`${origin}/checkin/1208?code=${sharedCode}&flow=online`), { kind: 'shared-attendance', activityId: 1208, code: sharedCode });
   for (const url of ['https://example.org/club/20', `${origin}/club/0`, `${origin}/activity/9007199254740992`,
     `${origin}/checkin?activityId=abc`, `${origin}/checkin/101`, `${origin}/checkin/101?code=short`, `${origin}/checkin/101?code=${sharedCode}&code=${sharedCode}`, `${origin}/checkin#other=123`]) {
     assert.throws(() => parseClubHubQr(url), /hợp lệ/);

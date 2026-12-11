@@ -1,8 +1,11 @@
 // components/event-detail/AssignmentTab.tsx
 import { QrCode } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { toQR } from 'toqr';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { selfCheckIn, type OpenSession } from '@/services/scan';
+import { issueAttendanceQr, type OpenSession } from '@/services/scan';
 import { getApiErrorMessage } from '@/services/apiClient';
 
 import Card from '@/components/common/Card';
@@ -37,19 +40,30 @@ function formatAttendanceStatus(status: string): string {
 export default function AssignmentTab({ detail, onReloadSession, sessions, loadError }: Props) {
   const lock = useRef(false);
   const [busy, setBusy] = useState<number>();
-  const [completed, setCompleted] = useState<number[]>([]);
+  const router = useRouter();
+  const [card, setCard] = useState<Awaited<ReturnType<typeof issueAttendanceQr>>>();
+  const qr = useMemo(() => {
+    if (!card) return null;
+    const cells = toQR(card.link), size = Math.sqrt(cells.length);
+    let path = '';
+    cells.forEach((dark, i) => { if (dark) path += `M${i % size + 4} ${Math.floor(i / size) + 4}h1v1h-1z`; });
+    return { size: size + 8, path };
+  }, [card]);
+  useEffect(() => {
+    if (!card) return;
+    const timer = setTimeout(() => setCard(undefined), Math.max(0, card.expiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [card]);
   const checkIn = async (session: OpenSession) => {
     if (lock.current) return;
     lock.current = true;
     setBusy(session.id);
     try {
-      await selfCheckIn(detail.id, session);
-      setCompleted(ids => [...ids, session.id]);
-      Alert.alert('Đã điểm danh', `Đã ghi nhận bạn có mặt ở phiên #${session.id}.`);
+      setCard(await issueAttendanceQr(detail.id, session));
     } catch (err) { Alert.alert('Chưa thể điểm danh', getApiErrorMessage(err)); }
-    finally { lock.current = false; setBusy(undefined); onReloadSession(); }
+    finally { lock.current = false; setBusy(undefined); }
   };
-  const available = sessions.filter(s => !completed.includes(s.id));
+  const available = sessions;
   return (
       <Card>
         <CardTitle icon={QrCode} title="Điểm danh" />
@@ -57,10 +71,15 @@ export default function AssignmentTab({ detail, onReloadSession, sessions, loadE
         {!loadError && !available.length && <Text style={styles.sub}>Không có phiên đang chờ bạn điểm danh.</Text>}
         {available.map(session => <View style={styles.attendBox} key={session.id}>
           <Text style={styles.attendCount}>Phiên #{session.id} · {session.mode === 'ONSITE' ? 'Trực tiếp' : 'Trực tuyến'}</Text>
-          <Text style={styles.sub}>{session.mode === 'ONSITE' ? 'App sẽ kiểm tra vị trí khi bạn điểm danh.' : 'Phiên này không yêu cầu vị trí.'}</Text>
-          <Pressable accessibilityRole="button" disabled={busy !== undefined} style={styles.reload} onPress={() => void checkIn(session)}>
-            <Text style={styles.reloadText}>{busy === session.id ? 'Đang điểm danh…' : 'Điểm danh'}</Text>
-          </Pressable>
+          <Text style={styles.sub}>{session.mode === 'ONSITE' ? 'Ban tổ chức quét QR cá nhân và xác nhận người có mặt.' : 'Người đã đăng ký quét QR do ban tổ chức cung cấp.'}</Text>
+          {(session.mode === 'ONSITE' ? session.participant : session.operator) && <Pressable accessibilityRole="button" disabled={busy !== undefined} style={styles.reload} onPress={() => void checkIn(session)}>
+            <Text style={styles.reloadText}>{busy === session.id ? 'Đang tạo mã…' : session.mode === 'ONSITE' ? 'Tạo QR cá nhân' : 'Tạo QR cho người tham gia'}</Text>
+          </Pressable>}
+          {(session.mode === 'ONSITE' ? session.operator : session.participant) && <Pressable accessibilityRole="button" style={styles.reload} onPress={() => router.push('/scan')}><Text style={styles.reloadText}>Quét QR</Text></Pressable>}
+          {card?.sessionId === session.id && qr && <View style={{ alignItems: 'center', marginTop: 12 }}>
+            <Svg width={224} height={224} viewBox={`0 0 ${qr.size} ${qr.size}`} accessibilityLabel="Mã QR điểm danh"><Rect width={qr.size} height={qr.size} fill="white"/><Path d={qr.path} fill="black"/></Svg>
+            <Text style={styles.sub}>Hết hạn lúc {new Date(card.expiresAt).toLocaleTimeString('vi-VN')}</Text>
+          </View>}
         </View>)}
 
         <View style={styles.attendBox}>

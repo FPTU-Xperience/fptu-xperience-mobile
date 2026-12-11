@@ -39,6 +39,7 @@ export function parsePublicClubHubQr(text: string): PublicClubHubQr {
 export type ClubHubQr =
   | PublicClubHubQr
   | { kind: 'checkin'; activityId?: string }
+  | { kind: 'personal-attendance'; activityId: number; code: string }
   | { kind: 'shared-attendance'; activityId: number; code: string }
   | { kind: 'attendance'; attendance: AttendanceQr };
 
@@ -64,7 +65,9 @@ export function parseClubHubQr(text: string, now = Date.now(), configuredOrigin?
   if (id) {
     const codes = new URLSearchParams(query).getAll('code');
     if (fragment !== undefined || codes.length !== 1 || !/^[A-Za-z0-9_-]{43}$/.test(codes[0])) throw new Error(invalidLink);
-    return { kind: 'shared-attendance', activityId: Number(id), code: codes[0] };
+    const flows = new URLSearchParams(query).getAll('flow');
+    if (flows.length && (flows.length !== 1 || flows[0] !== 'online')) throw new Error(invalidLink);
+    return { kind: flows.length ? 'shared-attendance' : 'personal-attendance', activityId: Number(id), code: codes[0] };
   }
 
   const activityId = new URLSearchParams(query).get('activityId');

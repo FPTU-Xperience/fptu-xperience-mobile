@@ -5,10 +5,8 @@ import { Alert } from 'react-native';
 
 import ScreenLayout from '@/components/common/ScreenLayout';
 import ScannerPanel from '@/components/scan/ScannerPanel';
-import SharedCheckInSheet from '@/components/scan/SharedCheckInSheet';
-import { previewSharedAttendance, redeemSharedAttendance, type SharedAttendancePreview } from '@/services/scan';
+import { resolvePersonal, confirmPersonal, redeemOnline, attendanceError } from '@/services/scan';
 import { parseClubHubQr } from '@/services/attendanceQr';
-import { getApiErrorMessage } from '@/services/apiClient';
 
 export default function ScanScreen() {
   const router = useRouter();
@@ -17,11 +15,6 @@ export default function ScanScreen() {
   // Khai báo trước useFocusEffect (cleanup bên trong có gọi setTorch(false)).
   const [torch, setTorch] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [sharedCode, setSharedCode] = useState<string | null>(null);
-  const [preview, setPreview] = useState<SharedAttendancePreview | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  const [sheetError, setSheetError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const scanLock = useRef(false);
   const navigating = useRef(false);
   useFocusEffect(
@@ -48,12 +41,21 @@ export default function ScanScreen() {
     const release = () => { scanLock.current = false; setBusy(false); };
     try {
       const result = parseClubHubQr(code, Date.now(), process.env.EXPO_PUBLIC_CLUBHUB_URL);
+      const notify = (title: string, message: string) => Alert.alert(title, message, [{ text: 'Đóng', onPress: release }], { cancelable: false });
       if (result.kind === 'shared-attendance') {
-        const sharedPreview = await previewSharedAttendance(result.activityId, result.code);
-        setSharedCode(result.code);
-        setPreview(sharedPreview);
-        setSheetError(null);
-        setSuccessMessage(null);
+        await redeemOnline(result.activityId, result.code);
+        notify('Điểm danh thành công', 'Đã ghi nhận bạn có mặt trong phiên trực tuyến.');
+        return;
+      }
+      if (result.kind === 'personal-attendance') {
+        const who = await resolvePersonal(result.activityId, result.code);
+        Alert.alert('Xác nhận điểm danh', [who.participantName, who.participantEmail, `Phiên #${who.sessionId}`].filter(Boolean).join('\n'), [
+          { text: 'Hủy', style: 'cancel', onPress: release },
+          { text: 'Xác nhận điểm danh', onPress: async () => {
+            try { await confirmPersonal(result.activityId, who.sessionId, result.code); notify('Điểm danh thành công', who.participantName); }
+            catch (issue) { notify('Điểm danh không thành công', attendanceError(issue)); }
+          } },
+        ], { cancelable: false });
         return;
       }
       if (result.kind !== 'club' && result.kind !== 'activity') throw new Error('Hãy tạo mã cá nhân trong tab Điểm danh trên web rồi quét lại.');
@@ -65,32 +67,8 @@ export default function ScanScreen() {
       }
     } catch (issue) {
       navigating.current = false;
-      Alert.alert('Không thể xử lý mã QR', getApiErrorMessage(issue),
+      Alert.alert('Điểm danh không thành công', attendanceError(issue),
         [{ text: 'Thử lại', onPress: release }], { cancelable: false });
-    }
-  };
-
-  const closeSheet = () => {
-    if (confirming) return;
-    setPreview(null);
-    setSharedCode(null);
-    setSheetError(null);
-    setSuccessMessage(null);
-    scanLock.current = false;
-    setBusy(false);
-  };
-
-  const confirmSharedCheckIn = async () => {
-    if (!preview || !sharedCode || confirming) return;
-    setConfirming(true);
-    setSheetError(null);
-    try {
-      const result = await redeemSharedAttendance(preview.activityId, sharedCode, preview.mode);
-      setSuccessMessage(result.message);
-    } catch (issue) {
-      setSheetError(getApiErrorMessage(issue));
-    } finally {
-      setConfirming(false);
     }
   };
 
@@ -112,15 +90,6 @@ export default function ScanScreen() {
         onToggleTorch={() => setTorch((v) => !v)}
         onClose={handleClose}
         onScan={handleCode}
-      />
-
-      <SharedCheckInSheet
-        preview={preview}
-        confirming={confirming}
-        successMessage={successMessage}
-        error={sheetError}
-        onConfirm={confirmSharedCheckIn}
-        onClose={closeSheet}
       />
 
       {/* <Pressable style={styles.help}>
