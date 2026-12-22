@@ -1,6 +1,6 @@
 // components/common/SearchBar.tsx
 import { Search, SlidersHorizontal } from 'lucide-react-native';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 type Props = {
   value: string;
@@ -26,7 +26,11 @@ export default function SearchBar({
         style={styles.input}
         numberOfLines={1}
       />
-      <SlidersHorizontal size={18} color="#9CA3AF" onPress={onPressFilter} />
+      {onPressFilter && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Mở bộ lọc" onPress={onPressFilter} hitSlop={10}>
+          <SlidersHorizontal size={18} color="#6B7280" />
+        </Pressable>
+      )}
     </View>
   );
 }

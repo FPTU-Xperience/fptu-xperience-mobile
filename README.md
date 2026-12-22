@@ -25,6 +25,19 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Mobile web build
+
+Run `npm ci` and `npx expo export --platform web` with the public API URL and Google client ID for the target environment. The export contains `dist/client` and `dist/server` because Expo Router uses server output.
+
+## Native push notifications
+
+- Android uses package `vn.fptu.xperience.mobile`. Set `GOOGLE_SERVICES_JSON` to the Firebase client configuration file for that package and upload the matching FCM v1 credential to the existing Expo project through EAS Credentials.
+- iOS uses bundle ID `vn.fptu.xperience.mobile`. Configure the APNs credential through EAS Credentials and provision the test device for an internal build.
+- Use the `preview` EAS profile for a device build. Enable `MOBILE_PUSH_ENABLED=true` on the deployed NotificationService after provider setup.
+- Sign in on the device, enable notifications from the inbox, and send a notification for a test activity to that account. Repeat while the app is open, in the background, and after removing it from recents. Tap each banner and verify the activity and inbox read state. On Android, use the recent-apps screen for the cold-start test because Force stop changes how the OS delivers notifications.
+
+See [Expo push setup](https://docs.expo.dev/push-notifications/push-notifications-setup/) and [FCM credentials](https://docs.expo.dev/push-notifications/fcm-credentials/).
+
 ## Get a fresh project
 
 When you're ready, run:

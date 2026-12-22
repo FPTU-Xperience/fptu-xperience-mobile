@@ -11,7 +11,7 @@
 //   - fetchApprovedClubs (profile.ts) → danh sách CLB có thể chọn
 //   - fetchClubWallet / fetchClubRewards / fetchMyCosmetics / redeemReward (rewards.ts)
 
-import { Check, Gift, Wallet } from 'lucide-react-native';
+import { Check, Gift, Wallet, X } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -22,6 +22,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import ErrorState from '@/components/common/ErrorState';
 import { useApiState } from '@/hooks/useApiState';
@@ -51,6 +52,7 @@ type Props = {
 };
 
 export default function RewardsSheet({ visible, onClose, inventory, onInventoryChanged }: Props) {
+  const insets = useSafeAreaInsets();
   // CLB của tôi (chọn được) — fetch 1 lần khi mở sheet.
   const clubs = useApiState(() => fetchApprovedClubs(), []);
 
@@ -109,144 +111,148 @@ export default function RewardsSheet({ visible, onClose, inventory, onInventoryC
       <View style={styles.backdrop}>
         <Pressable style={styles.backdropTap} onPress={onClose} />
 
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           {/* Header + số dư */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <Gift size={18} color="#F97316" />
-              <Text style={styles.headerTitle}>Kho quà CLB</Text>
+              <View style={styles.headerIcon}><Gift size={20} color="#AC4017" /></View>
+              <Text accessibilityRole="header" style={styles.headerTitle}>Kho quà CLB</Text>
             </View>
-            <Text style={styles.headerSub}>Đổi quà bằng điểm CLB</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Đóng kho quà" onPress={onClose} style={styles.close}>
+              <X size={20} color="#45566C" />
+            </Pressable>
           </View>
 
-          {/* Chọn CLB */}
-          {clubs.data && clubs.data.length > 0 ? (
-            <View style={styles.clubRow}>
-              {clubs.data.map((c) => {
-                const active = Number(c.id) === clubId;
-                return (
-                  <Pressable
-                    key={c.id}
-                    onPress={() => {
-                      setSelectedClubId(Number(c.id));
-                    }}
-                    style={[styles.chip, active && styles.chipActive]}>
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                      {c.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
+          <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
+            {/* Chọn CLB */}
+            {clubs.data && clubs.data.length > 0 ? (
+              <View style={styles.clubRow}>
+                {clubs.data.map((c) => {
+                  const active = Number(c.id) === clubId;
+                  return (
+                    <Pressable
+                      key={c.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => {
+                        setSelectedClubId(Number(c.id));
+                      }}
+                      style={[styles.chip, active && styles.chipActive]}>
+                      <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                        {c.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
 
-          {/* Số dư */}
-          {wallet.data ? (
-            <View style={styles.balance}>
-              <View style={styles.balanceLeft}>
-                <Wallet size={16} color="#C2410C" />
-                <View>
-                  <Text style={styles.balanceLabel}>Số dư {wallet.data.unit}</Text>
-                  <Text style={styles.balanceValue}>
-                    {balance} điểm
-                    {balance < 0 ? ' (nợ)' : ''}
-                  </Text>
+            {/* Số dư */}
+            {wallet.data ? (
+              <View style={styles.balance}>
+                <View style={styles.balanceLeft}>
+                  <Wallet size={16} color="#C2410C" />
+                  <View>
+                    <Text style={styles.balanceLabel}>Số dư điểm CLB</Text>
+                    <Text style={styles.balanceValue}>
+                      {balance} điểm
+                      {balance < 0 ? ' (nợ)' : ''}
+                    </Text>
+                  </View>
                 </View>
               </View>
-              <Text style={styles.balanceHint}>= điểm CLB đã xác thực (1-1)</Text>
-            </View>
-          ) : null}
+            ) : null}
 
-          {/* Thân */}
-          {clubs.hasError ? (
-            <ErrorState message={clubs.error ?? ''} onRetry={clubs.retry} loading={clubs.loading} />
-          ) : clubs.loading && !clubs.data ? (
-            <ActivityIndicator color="#F97316" style={styles.loader} />
-          ) : clubs.data && clubs.data.length === 0 ? (
-            <EmptyView
-              title="Bạn chưa là thành viên CLB nào"
-              subtitle="Đổi quà khi đã được duyệt vào ít nhất một CLB."
-            />
-          ) : clubId === null ? (
-            <EmptyView title="Chọn CLB phía trên để xem kho quà." />
-          ) : catalog.hasError ? (
-            <ErrorState
-              message={catalog.error ?? ''}
-              onRetry={catalog.retry}
-              loading={catalog.loading}
-            />
-          ) : catalog.loading ? (
-            <ActivityIndicator color="#F97316" style={styles.loader} />
-          ) : rewards.length === 0 ? (
-            <EmptyView
-              title="CLB này chưa mở quà nào"
-              subtitle="Quà do CLB tạo và công bố; quay lại sau nhé."
-            />
-          ) : (
-            <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
-              {rewards.map((r) => {
-                const isOwned = rewardFullyOwned(r, inventory);
-                const open = r.availability === 'OPEN';
-                const short = balance < r.price;
-                const busy = redeeming === r.id;
-                const affordable = open && !short && !isOwned;
-                return (
-                  <View key={r.id} style={styles.reward}>
-                    <View style={styles.rewardBody}>
-                      <Text style={styles.rewardLabel} numberOfLines={1}>
-                        {r.label}
-                      </Text>
-                      <Text style={styles.rewardGrants}>
-                        {r.kind === 'BUNDLE' ? 'Gói: ' : ''}
-                        {grantLabels(r)}
-                      </Text>
-                      {r.description ? (
-                        <Text style={styles.rewardDesc} numberOfLines={2}>
-                          {r.description}
+            {/* Thân */}
+            {clubs.hasError ? (
+              <ErrorState message={clubs.error ?? ''} onRetry={clubs.retry} loading={clubs.loading} />
+            ) : clubs.loading && !clubs.data ? (
+              <ActivityIndicator color="#F97316" style={styles.loader} />
+            ) : clubs.data && clubs.data.length === 0 ? (
+              <EmptyView
+                title="Bạn chưa là thành viên CLB nào"
+                subtitle="Đổi quà khi đã được duyệt vào ít nhất một CLB."
+              />
+            ) : clubId === null ? (
+              <EmptyView title="Chọn CLB phía trên để xem kho quà." />
+            ) : catalog.hasError ? (
+              <ErrorState
+                message={catalog.error ?? ''}
+                onRetry={catalog.retry}
+                loading={catalog.loading}
+              />
+            ) : catalog.loading ? (
+              <ActivityIndicator color="#F97316" style={styles.loader} />
+            ) : rewards.length === 0 ? (
+              <EmptyView
+                title="CLB này chưa mở quà nào"
+                subtitle="Quà do CLB tạo và công bố; quay lại sau nhé."
+              />
+            ) : (
+              <View style={styles.list}>
+                {rewards.map((r) => {
+                  const isOwned = rewardFullyOwned(r, inventory);
+                  const open = r.availability === 'OPEN';
+                  const short = balance < r.price;
+                  const busy = redeeming === r.id;
+                  const affordable = open && !short && !isOwned;
+                  return (
+                    <View key={r.id} style={styles.reward}>
+                      <View style={styles.rewardBody}>
+                        <Text style={styles.rewardLabel} numberOfLines={1}>
+                          {r.label}
                         </Text>
-                      ) : null}
-                    </View>
+                        <Text style={styles.rewardGrants}>
+                          {r.kind === 'BUNDLE' ? `Gói · ${grantLabels(r)}` : r.kind === 'COLOR' ? 'Bộ màu' : r.kind === 'FRAME' ? 'Khung avatar' : 'Huy hiệu'}
+                        </Text>
+                        {r.description ? (
+                          <Text style={styles.rewardDesc} numberOfLines={2}>
+                            {r.description}
+                          </Text>
+                        ) : null}
+                      </View>
 
-                    <View style={styles.rewardRight}>
-                      <Text style={styles.rewardPrice}>{r.price}</Text>
-                      <Text style={styles.rewardPriceUnit}>điểm</Text>
+                      <View style={styles.rewardRight}>
+                        <Text style={styles.rewardPrice}>{r.price === 0 ? 'Miễn phí' : `${r.price} điểm`}</Text>
 
-                      {isOwned ? (
-                        <View style={styles.ownedBadge}>
-                          <Check size={13} color="#15803D" />
-                          <Text style={styles.ownedText}>Đã đổi</Text>
-                        </View>
-                      ) : (
-                        <Pressable
-                          style={[
-                            styles.redeemBtn,
-                            (!affordable || busy) && styles.redeemBtnDisabled,
-                          ]}
-                          onPress={() => redeem(r)}
-                          disabled={!affordable || busy || !canRedeem}>
-                          {busy ? (
-                            <ActivityIndicator size="small" color="#fff" />
-                          ) : short ? (
-                            <Text style={styles.redeemText}>Thiếu điểm</Text>
-                          ) : !open ? (
-                            <Text style={styles.redeemText}>
-                              {r.availability === 'SCHEDULED'
-                                ? 'Chưa mở'
-                                : r.availability === 'EXPIRED'
-                                  ? 'Đã kết thúc'
-                                  : 'Khả dụng'}
-                            </Text>
-                          ) : (
-                            <Text style={styles.redeemText}>Đổi quà</Text>
-                          )}
-                        </Pressable>
-                      )}
+                        {isOwned ? (
+                          <View style={styles.ownedBadge}>
+                            <Check size={13} color="#15803D" />
+                            <Text style={styles.ownedText}>Đã đổi</Text>
+                          </View>
+                        ) : (
+                          <Pressable
+                            accessibilityRole="button"
+                            style={[
+                              styles.redeemBtn,
+                              (!affordable || busy || !canRedeem) && styles.redeemBtnDisabled,
+                            ]}
+                            onPress={() => redeem(r)}
+                            disabled={!affordable || busy || !canRedeem}>
+                            {busy ? (
+                              <ActivityIndicator size="small" color="#fff" />
+                            ) : short ? (
+                              <Text style={styles.redeemText}>Thiếu điểm</Text>
+                            ) : !open ? (
+                              <Text style={styles.redeemText}>
+                                {r.availability === 'SCHEDULED'
+                                  ? 'Chưa mở'
+                                  : r.availability === 'EXPIRED'
+                                    ? 'Đã kết thúc'
+                                    : 'Chưa thể đổi'}
+                              </Text>
+                            ) : (
+                              <Text style={styles.redeemText}>Đổi quà</Text>
+                            )}
+                          </Pressable>
+                        )}
+                      </View>
                     </View>
-                  </View>
-                );
-              })}
-            </ScrollView>
-          )}
+                  );
+                })}
+              </View>
+            )}
+          </ScrollView>
 
           {/* Biên lai / toast */}
           {toast ? (
@@ -278,18 +284,25 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 24,
-    maxHeight: '82%',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    maxHeight: '90%',
+    maxWidth: 620,
+    width: '100%',
+    alignSelf: 'center',
   },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerTitle: { fontSize: 17, fontWeight: '800', color: '#111827' },
-  headerSub: { fontSize: 12, color: '#6B7280' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#E5EAF1' },
+  headerLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#FFF0E2', alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 18, flexShrink: 1, fontWeight: '800', color: '#152238' },
+  close: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#EEF2F7', alignItems: 'center', justifyContent: 'center' },
+  sheetScroll: { flexGrow: 0, flexShrink: 1 },
+  sheetContent: { gap: 12, paddingTop: 12, paddingBottom: 6 },
 
-  clubRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
+  clubRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
@@ -305,7 +318,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 14,
     padding: 14,
     borderRadius: 14,
     backgroundColor: '#FFF7ED',
@@ -313,25 +325,25 @@ const styles = StyleSheet.create({
   balanceLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   balanceLabel: { fontSize: 11, color: '#9A3412' },
   balanceValue: { fontSize: 18, fontWeight: '800', color: '#C2410C' },
-  balanceHint: { fontSize: 10.5, color: '#9CA3AF', textAlign: 'right', flexShrink: 1 },
 
   loader: { marginTop: 32 },
-  list: { marginTop: 14, gap: 10 },
+  list: { gap: 10 },
   reward: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 12,
     padding: 14,
     borderRadius: 14,
-    backgroundColor: '#F3F4F8',
+    borderWidth: 1,
+    borderColor: '#DCE4EF',
+    backgroundColor: '#F8FAFC',
   },
   rewardBody: { flex: 1, gap: 2 },
   rewardLabel: { fontSize: 14, fontWeight: '800', color: '#111827' },
-  rewardGrants: { fontSize: 11.5, color: '#6B7280' },
-  rewardDesc: { fontSize: 11, color: '#9CA3AF', marginTop: 2 },
-  rewardRight: { alignItems: 'flex-end', justifyContent: 'space-between' },
-  rewardPrice: { fontSize: 16, fontWeight: '800', color: '#C2410C' },
-  rewardPriceUnit: { fontSize: 10, color: '#9CA3AF', marginBottom: 8 },
+  rewardGrants: { fontSize: 12, color: '#526173' },
+  rewardDesc: { fontSize: 12, color: '#526173', marginTop: 2 },
+  rewardRight: { alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },
+  rewardPrice: { fontSize: 14, fontWeight: '800', color: '#9A3412' },
   ownedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -344,13 +356,14 @@ const styles = StyleSheet.create({
   ownedText: { fontSize: 11.5, fontWeight: '700', color: '#15803D' },
   redeemBtn: {
     minWidth: 88,
+    minHeight: 44,
     paddingVertical: 9,
     borderRadius: 10,
-    backgroundColor: '#F97316',
+    backgroundColor: '#B64117',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  redeemBtnDisabled: { opacity: 0.5 },
+  redeemBtnDisabled: { backgroundColor: '#68778C' },
   redeemText: { color: '#fff', fontSize: 12.5, fontWeight: '800' },
 
   empty: { paddingVertical: 32, alignItems: 'center', gap: 6 },

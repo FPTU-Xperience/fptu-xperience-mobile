@@ -1,5 +1,4 @@
 // types/profile.ts
-export type ProfileTabKey = 'overview' | 'evidence';
 export type StatIconKind = 'zap' | 'star' | 'check' | 'users';
 export type MenuIconKind = 'flag' | 'calendar' | 'trophy' | 'gift';
 
@@ -63,6 +62,8 @@ export interface Evidence {
   title: string;
   issuer: string;
   date: string;
+  occurredAt: string;
+  semesterId: string | null;
   /**
    * Phase 5 — trạng thái xét duyệt (contribution):
    * SUBMITTED | APPROVED | REJECTED | REVISION_REQUESTED | REVOKED.

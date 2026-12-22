@@ -33,6 +33,7 @@ function fixture(handler) {
   const auth = load('auth', {
     '@/services/apiClient': client,
     '@/services/googleAuth': {},
+    '@/services/pushNotifications': { revokePushRegistration: async () => {} },
     '@/services/session': {
       loadSession: async () => stored,
       saveSession: async (value) => { stored = value; },

@@ -1,14 +1,15 @@
 import { useRouter } from 'expo-router';
 import { Bell, ChevronLeft, RefreshCw } from 'lucide-react-native';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ErrorState from '@/components/common/ErrorState';
 import { useApiState } from '@/hooks/useApiState';
-import { fetchNotificationInbox, markAllNotificationsRead, markNotificationRead } from '@/services/notifications';
+import { useAuth } from '@/providers/AuthProvider';
+import { fetchNotificationInbox, markAllNotificationsRead, markNotificationRead, notificationTarget, openNotification, subscribeInbox } from '@/services/notifications';
 import { getApiErrorMessage } from '@/services/apiClient';
-import { openClubHub } from '@/services/clubHubLinks';
+import { isPushEnabled, setPushEnabled, supportsPushNotifications } from '@/services/pushNotifications';
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -19,9 +20,29 @@ function formatDate(value: string): string {
 
 export default function NotificationsScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { data, loading, error, hasError, retry } = useApiState(fetchNotificationInbox);
+  const push = useApiState(() => isPushEnabled(user?.id ?? ''), [user?.id]);
   const lock = useRef(false);
+  const pushLock = useRef(false);
   const [busy, setBusy] = useState(false);
+  const [savingPush, setSavingPush] = useState(false);
+  useEffect(() => subscribeInbox(retry), [retry]);
+
+  const togglePush = async (enabled: boolean) => {
+    if (!user || pushLock.current) return;
+    pushLock.current = true;
+    setSavingPush(true);
+    try {
+      await setPushEnabled(user.id, enabled);
+    } catch (issue) {
+      Alert.alert('Chưa thể cập nhật cài đặt', getApiErrorMessage(issue));
+    } finally {
+      push.retry();
+      pushLock.current = false;
+      setSavingPush(false);
+    }
+  };
 
   const notifications = data?.items ?? [];
   const mark = async (id?: number) => {
@@ -31,20 +52,12 @@ export default function NotificationsScreen() {
     try {
       if (id === undefined) await markAllNotificationsRead();
       else await markNotificationRead(id);
-      retry();
     } catch (issue) {
       Alert.alert('Chưa thể đánh dấu đã đọc', getApiErrorMessage(issue));
     } finally {
       lock.current = false;
       setBusy(false);
     }
-  };
-  const openTarget = (path: string) => {
-    const target = /^\/(activity|club)\/([1-9]\d*)$/.exec(path);
-    if (target?.[1] === 'activity') router.push({ pathname: '/event/[id]', params: { id: target[2] } });
-    else if (target?.[1] === 'club') router.push({ pathname: '/club/[id]', params: { id: target[2] } });
-    else if (/^\/(?:reports\/[1-9]\d*|personal-experience|my-clubs(?:\?section=(?:applications|nominations))?)$/.test(path))
-      openClubHub(path);
   };
 
   return (
@@ -70,7 +83,16 @@ export default function NotificationsScreen() {
       ) : loading && !data ? (
         <ActivityIndicator color="#F97316" style={styles.loader} />
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={retry} tintColor="#B64117" />}>
+          {supportsPushNotifications && <View style={styles.pushSetting}>
+            <View style={styles.pushCopy}>
+              <Text style={styles.cardTitle}>Thông báo đẩy</Text>
+              <Text style={styles.message}>Nhận thông báo ClubHub trên thiết bị này.</Text>
+            </View>
+            <Switch accessibilityLabel="Thông báo đẩy" disabled={savingPush || push.loading}
+              value={push.data === true} onValueChange={(enabled) => void togglePush(enabled)}
+              trackColor={{ false: '#A8B3C2', true: '#CF774E' }} />
+          </View>}
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitle}>
               <Bell size={18} color="#F97316" />
@@ -102,10 +124,10 @@ export default function NotificationsScreen() {
                   <Text style={styles.status}>{notification.isRead ? 'Đã đọc' : 'Chưa đọc'}</Text>
                 </View>
                 <View style={styles.footer}>
-                  {notification.targetPath && /^\/(?:activity\/[1-9]\d*|club\/[1-9]\d*|reports\/[1-9]\d*|personal-experience|my-clubs(?:\?section=(?:applications|nominations))?)$/.test(notification.targetPath) && (
+                  {notificationTarget(notification.targetPath) && (
                     <Pressable accessibilityRole="link" disabled={busy} onPress={async () => {
                       if (!notification.isRead) await mark(notification.id);
-                      openTarget(notification.targetPath ?? '');
+                      openNotification(router, notification.targetPath);
                     }}><Text style={styles.action}>Mở nội dung</Text></Pressable>
                   )}
                   {!notification.isRead && <Pressable accessibilityRole="button" disabled={busy}
@@ -136,6 +158,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 12, fontWeight: '800', color: '#6B7280', letterSpacing: 1 },
   headerSide: { flex: 1 },
   content: { padding: 16, gap: 12 },
+  pushSetting: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1, borderColor: '#E4D8CE', borderRadius: 14, backgroundColor: '#FFF7EF' },
+  pushCopy: { flex: 1, gap: 3 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   heading: { fontSize: 17, fontWeight: '800', color: '#111827' },

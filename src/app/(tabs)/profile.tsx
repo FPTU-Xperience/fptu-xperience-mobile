@@ -1,6 +1,6 @@
 // app/(tabs)/profile.tsx
-import { useFocusEffect, useRouter } from 'expo-router';
-import { BookOpen, Heart } from 'lucide-react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { BookOpen, ChevronRight, Gift, Heart } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -11,7 +11,7 @@ import ScreenLayout from '@/components/common/ScreenLayout';
 import SegmentedControl from '@/components/common/SegmentedControl';
 import ClubsCard from '@/components/profile/ClubsCard';
 import CompetencyCard from '@/components/profile/CompetencyCard';
-import EvidenceTab from '@/components/profile/EvidenceTab';
+import ProfileJourney from '@/components/profile/ProfileJourney';
 import ProfileHero from '@/components/profile/ProfileHero';
 import ProfileImageModal from '@/components/profile/ProfileImageModal';
 import RewardsSheet from '@/components/profile/RewardsSheet';
@@ -25,13 +25,14 @@ import { availableAvatarFrames } from '@/components/profile/avatarFrames';
 import { loadLegacyAvatarFrame } from '@/services/frameState';
 import { getApiErrorMessage } from '@/services/apiClient';
 import type { ProfileImageKind } from '@/services/profile-media';
-import type { ProfileTabKey } from '@/types/profile';
 import ClubHubAction from '@/components/common/ClubHubAction';
 
 export default function ProfileScreen() {
   const router = useRouter();
   const { user, signOut } = useAuth();
-  const [tab, setTab] = useState<ProfileTabKey>('overview');
+  const { tab: profileTab } = useLocalSearchParams<{ tab?: string }>();
+  const tab = profileTab === 'journey' || profileTab === 'evidence' ? 'journey' : 'overview';
+  const [journeyRevision, setJourneyRevision] = useState(0);
   const [imageModal, setImageModal] = useState<ProfileImageKind | null>(null);
 
   const [rewardsOpen, setRewardsOpen] = useState(false);
@@ -81,17 +82,21 @@ export default function ProfileScreen() {
         retry();
         retryFrame();
         retryInventory();
+        setJourneyRevision((revision) => revision + 1);
       }
     }, [retry, retryFrame, retryInventory]),
   );
 
-  const openRewards = useCallback(() => setRewardsOpen(true), []);
+  const openRewards = useCallback(() => {
+    setImageModal(null);
+    setRewardsOpen(true);
+  }, []);
 
   // Kho quà đổi thành công → refresh inventory (mở khung mới).
   const handleInventoryChanged = inventoryState.retry;
 
   return (
-    <ScreenLayout title="Profile">
+    <ScreenLayout title="Hồ sơ">
       {hasError && error ? (
         <ErrorState message={error} onRetry={retry} loading={loading} />
       ) : !feed ? (
@@ -106,13 +111,19 @@ export default function ProfileScreen() {
             frame={equippedFrame ?? null}
           />
 
+          <Pressable accessibilityRole="button" onPress={openRewards} style={styles.rewardsButton}>
+            <View style={styles.rewardsIcon}><Gift size={18} color="#AC4017" /></View>
+            <Text style={styles.rewardsButtonText}>Kho quà CLB</Text>
+            <ChevronRight size={19} color="#56667A" />
+          </Pressable>
+
           <SegmentedControl
             options={[
               { key: 'overview', label: 'Tổng quan' },
-              { key: 'evidence', label: 'Minh chứng' },
+              { key: 'journey', label: 'Hành trình' },
             ]}
             selected={tab}
-            onSelect={setTab}
+            onSelect={(target) => router.setParams({ tab: target })}
           />
 
           {tab === 'overview' ? (
@@ -139,7 +150,7 @@ export default function ProfileScreen() {
               <Card><ClubHubAction label="Chứng chỉ và cách hiển thị" path="/profile?tab=overview&section=certificates" /></Card>
             </>
           ) : (
-            <EvidenceTab />
+            <ProfileJourney key={`${user?.id}:${journeyRevision}`} />
           )}
 
           <Pressable
@@ -194,6 +205,9 @@ const styles = StyleSheet.create({
   loader: { marginTop: 40 },
   bio: { fontSize: 13, lineHeight: 20, color: '#4B5563', marginTop: 12 },
   bioEmpty: { fontSize: 13, lineHeight: 20, color: '#9CA3AF', marginTop: 12 },
+  rewardsButton: { minHeight: 52, marginHorizontal: 16, marginVertical: 8, padding: 8, paddingRight: 12, borderRadius: 12, borderWidth: 1, borderColor: '#DCE4EF', backgroundColor: '#FFF', flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rewardsIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: '#FFF0E2', alignItems: 'center', justifyContent: 'center' },
+  rewardsButtonText: { color: '#152238', fontWeight: '700', flex: 1 },
   logoutButton: {
     marginHorizontal: 16,
     marginTop: 24,

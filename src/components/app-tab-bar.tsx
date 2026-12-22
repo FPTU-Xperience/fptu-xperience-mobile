@@ -53,60 +53,66 @@ export default function AppTabBar({
     const currentName = state.routes[state.index]?.name;
 
     return (
-        <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-            {state.routes.map((route, index) => {
-                const config = TABS[route.name];
-                if (!config) return null;
+        <View style={styles.tabBar}>
+            <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+                {state.routes.map((route, index) => {
+                    const config = TABS[route.name];
+                    if (!config) return null;
 
-                const focused = route.name === currentName;
-                const isCurrentRoute = state.index === index;
-                const Icon = config.icon;
+                    const focused = route.name === currentName;
+                    const isCurrentRoute = state.index === index;
+                    const Icon = config.icon;
 
-                const onPress = () => {
-                    const event = emitter.emit({
-                        type: 'tabPress',
-                        target: route.key,
-                        canPreventDefault: true,
-                    });
-                    // Dùng isCurrentRoute (không dùng focused) để bấm lại tab cha
-                    // khi đang ở route phụ vẫn quay về được
-                    if (!isCurrentRoute && !event?.defaultPrevented) {
-                        navigateToTab(route.key);
+                    const onPress = () => {
+                        const event = emitter.emit({
+                            type: 'tabPress',
+                            target: route.key,
+                            canPreventDefault: true,
+                        });
+                        // Dùng isCurrentRoute (không dùng focused) để bấm lại tab cha
+                        // khi đang ở route phụ vẫn quay về được
+                        if (!isCurrentRoute && !event?.defaultPrevented) {
+                            navigateToTab(route.key);
+                        }
+                    };
+
+                    const color = focused ? ACTIVE : INACTIVE;
+
+                    // Nút giữa: vòng tròn cam nổi lên trên thanh bar
+                    if (config.center) {
+                        return (
+                            <Pressable key={route.key} onPress={onPress} style={styles.centerSlot}>
+                                <View style={styles.centerButton}>
+                                    <Icon size={28} color="#fff" strokeWidth={2} />
+                                </View>
+                                <Text
+                                    style={[styles.label, styles.centerLabel, { color }]}
+                                    numberOfLines={1}>
+                                    {config.label}
+                                </Text>
+                            </Pressable>
+                        );
                     }
-                };
 
-                const color = focused ? ACTIVE : INACTIVE;
-
-                // Nút giữa: vòng tròn cam nổi lên trên thanh bar
-                if (config.center) {
                     return (
-                        <Pressable key={route.key} onPress={onPress} style={styles.centerSlot}>
-                            <View style={styles.centerButton}>
-                                <Icon size={28} color="#fff" strokeWidth={2} />
-                            </View>
-                            <Text
-                                style={[styles.label, styles.centerLabel, { color }]}
-                                numberOfLines={1}>
+                        <Pressable key={route.key} onPress={onPress} style={styles.tab}>
+                            <Icon size={24} color={color} strokeWidth={focused ? 2.4 : 2} />
+                            <Text style={[styles.label, { color }]} numberOfLines={1}>
                                 {config.label}
                             </Text>
                         </Pressable>
                     );
-                }
-
-                return (
-                    <Pressable key={route.key} onPress={onPress} style={styles.tab}>
-                        <Icon size={24} color={color} strokeWidth={focused ? 2.4 : 2} />
-                        <Text style={[styles.label, { color }]} numberOfLines={1}>
-                            {config.label}
-                        </Text>
-                    </Pressable>
-                );
-            })}
+                })}
+            </View>
         </View>
     );
 }
 
 const styles = StyleSheet.create({
+    tabBar: {
+        // Reserve the space used by the raised schedule button above the white bar.
+        paddingTop: 22,
+    },
     container: {
         flexDirection: 'row',
         // flex-end để nút giữa có thể nhô lên trên các tab còn lại

@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/providers/AuthProvider';
-import { fetchUnreadCount } from '@/services/notifications';
+import { fetchUnreadCount, subscribeInbox } from '@/services/notifications';
 import { fetchSelfProfile } from '@/services/profile';
 import logoUrl from '@/assets/fptux.png';
 
@@ -41,19 +41,22 @@ export default function AppTopBar({ title }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-
-    fetchUnreadCount()
-      .then((count) => {
-        if (!cancelled) setUnread(count);
-      })
-      .catch(() => {
-        // Lỗi badge không được làm hỏng thanh trên cùng.
-      });
+    let request = 0;
+    if (!user) return;
+    const load = () => {
+      const revision = ++request;
+      void fetchUnreadCount().then((count) => {
+        if (!cancelled && revision === request) setUnread(count);
+      }).catch(() => {});
+    };
+    const unsubscribe = subscribeInbox(load);
+    load();
 
     return () => {
       cancelled = true;
+      unsubscribe();
     };
-  }, [pathname]);
+  }, [pathname, user]);
 
   // Đang ở màn quét thì không cần nút quét nữa
   const showScan = pathname !== '/scan';
@@ -82,7 +85,7 @@ export default function AppTopBar({ title }: Props) {
 
         <Pressable
           style={styles.notification}
-          onPress={() => router.navigate('/notifications' as never)}
+          onPress={() => router.navigate('/notifications')}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Mở thông báo"

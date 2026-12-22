@@ -7,8 +7,10 @@ module.exports = {
     icon: "./assets/images/icon.png",
     scheme: "fptuxperiencemobile",
     userInterfaceStyle: "automatic",
+    ios: { bundleIdentifier: "vn.fptu.xperience.mobile" },
     android: {
       package: "vn.fptu.xperience.mobile",
+      ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
       intentFilters: [
         {
           action: "VIEW",
@@ -61,6 +63,7 @@ module.exports = {
         }
       ],
       "expo-secure-store",
+      ["expo-notifications", { color: "#B64117", defaultChannel: "clubhub-updates" }],
       "expo-sharing",
       [
         "react-native-nitro-google-signin",

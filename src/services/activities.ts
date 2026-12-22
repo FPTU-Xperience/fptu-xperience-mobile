@@ -123,7 +123,8 @@ export async function fetchActivities(params: FetchActivitiesParams = {}): Promi
     }
     scopeVersion = data.scopeVersion;
     const matching = data.items.filter((item) => scope === 'all'
-      || (scope === 'campus' ? item.clubId === 0 : item.clubId > 0 && (scope !== 'internal' || item.isInternal === true)));
+      || (scope === 'campus' ? item.clubId === 0 || Boolean(item.organizerCampusCode?.trim())
+        : item.clubId > 0 && (scope !== 'internal' || item.isInternal === true)));
     const nextCursor = page < data.totalPages ? page + 1 : null;
     if (matching.length || nextCursor === null || scope === 'all') {
       return {

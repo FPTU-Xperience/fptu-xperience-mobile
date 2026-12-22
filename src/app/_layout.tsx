@@ -1,10 +1,12 @@
 // app/_layout.tsx
-import { Stack, router } from 'expo-router';
+import { Stack, router, useRootNavigationState } from 'expo-router';
 import * as Linking from 'expo-linking';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
+import { getNotification, markNotificationRead, openNotification } from '@/services/notifications';
+import { listenToPush } from '@/services/pushNotifications';
 import {
   captureInitialPublicDeepLink,
   capturePublicDeepLink,
@@ -15,7 +17,9 @@ import {
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const navigationKey = useRootNavigationState()?.key;
+  const userId = user?.id;
   const isAuthenticated = status === 'authenticated';
 
   useEffect(() => {
@@ -52,6 +56,19 @@ function RootNavigator() {
     return () => subscription.remove();
   }, [status]);
 
+  useEffect(() => {
+    if (!navigationKey || !isAuthenticated || !userId) return;
+    let active = true;
+    const stop = listenToPush(userId, (id) => {
+      void getNotification(id).then((notification) => {
+        if (!active) return;
+        openNotification(router, notification.targetPath, false);
+        void markNotificationRead(id).catch(() => {});
+      }, () => { if (active) router.navigate('/notifications'); });
+    });
+    return () => { active = false; stop(); };
+  }, [navigationKey, isAuthenticated, userId]);
+
   if (status === 'loading') return null;
 
   return (
@@ -68,6 +85,7 @@ function RootNavigator() {
         <Stack.Screen name="quests" />
         <Stack.Screen name="experience" />
         <Stack.Screen name="club/[id]" />
+        <Stack.Screen name="notifications" />
       </Stack.Protected>
 
       {/* Chỉ hiện khi chưa đăng nhập hoặc phiên hết hạn */}

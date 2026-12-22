@@ -222,6 +222,7 @@ export interface StudentActivityItem {
   clubId: number;
   clubCode: string;
   clubName: string;
+  organizerCampusCode?: string | null;
   title: string;
   description: string;
   coverImageUrl: string | null;

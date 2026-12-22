@@ -1,5 +1,42 @@
+import type { router } from 'expo-router';
 import { apiFetch } from '@/services/apiClient';
+import { openClubHub } from '@/services/clubHubLinks';
 import type { Notification } from '@/types/api';
+
+const inboxListeners = new Set<() => void>();
+
+export function subscribeInbox(listener: () => void) {
+  inboxListeners.add(listener);
+  return () => { inboxListeners.delete(listener); };
+}
+
+export function updateInbox() {
+  for (const listener of inboxListeners) listener();
+}
+
+export function getNotification(id: number) {
+  return apiFetch<Notification>(`/api/notifications/${id}`);
+}
+
+export function notificationTarget(path?: string | null) {
+  if (!path) return null;
+  const activity = /^\/(?:activity|activities|event)\/([1-9]\d*)$/.exec(path);
+  if (activity) return { kind: 'activity' as const, id: activity[1] };
+  const club = /^\/club\/([1-9]\d*)$/.exec(path);
+  if (club) return { kind: 'club' as const, id: club[1] };
+  if (/^\/my-clubs(?:\?section=applications)?$/.test(path)) return { kind: 'applications' as const };
+  if (/^\/(?:reports\/[1-9]\d*|personal-experience|my-clubs\?section=nominations)$/.test(path)) return { kind: 'web' as const, path };
+  return null;
+}
+
+export function openNotification(navigation: typeof router, path?: string | null, allowWeb = true) {
+  const target = notificationTarget(path);
+  if (target?.kind === 'activity') navigation.push({ pathname: '/event/[id]', params: { id: target.id } });
+  else if (target?.kind === 'club') navigation.push({ pathname: '/club/[id]', params: { id: target.id } });
+  else if (target?.kind === 'applications') navigation.navigate('/my-clubs');
+  else if (allowWeb && target?.kind === 'web') openClubHub(target.path);
+  else navigation.navigate('/notifications');
+}
 
 export async function fetchNotificationInbox() {
   const data = await apiFetch<{ items: Notification[]; unreadCount: number }>('/api/notifications/inbox');
@@ -15,8 +52,10 @@ export async function fetchUnreadCount(): Promise<number> {
 
 export async function markNotificationRead(id: number): Promise<void> {
   await apiFetch(`/api/notifications/inbox/${id}/read`, { method: 'PUT' });
+  updateInbox();
 }
 
 export async function markAllNotificationsRead(): Promise<void> {
   await apiFetch('/api/notifications/inbox/read-all', { method: 'PUT' });
+  updateInbox();
 }

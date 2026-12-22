@@ -5,6 +5,7 @@
 
 import { ApiError, apiFetch, beginSessionChange, currentSessionGeneration, getApiErrorMessage, setRuntimeToken } from '@/services/apiClient';
 import { promptGoogleSignIn } from '@/services/googleAuth';
+import { revokePushRegistration } from '@/services/pushNotifications';
 import { clearSession, loadSession, saveSession, type MobileSession } from '@/services/session';
 
 import type { AuthResponse } from '@/types/api';
@@ -156,12 +157,14 @@ export function logout(): Promise<void> {
       headers: { Authorization: `Bearer ${accessToken}` }, body: { refreshToken: refreshToken ?? '' },
     });
     try {
+        await revokePushRegistration(previous.accessToken).catch(() => {});
       await revoke(previous.accessToken, previous.refreshToken);
     } catch (issue) {
       // Only use a rotated token for the remote revocation. Never persist it.
       if (!(issue instanceof ApiError) || issue.status !== 401 || !previous.refreshToken) return;
       try {
         const fresh = await (exchange ?? exchangeToken(previous.refreshToken));
+          await revokePushRegistration(fresh.accessToken).catch(() => {});
         await revoke(fresh.accessToken, fresh.refreshToken);
       } catch { /* The device is signed out even if server revocation is unavailable. */ }
     }

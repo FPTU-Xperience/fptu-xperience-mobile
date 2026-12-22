@@ -307,6 +307,8 @@ function mapContributionToEvidence(
     title: item.title,
     issuer: CONTRIBUTION_SOURCE_LABEL[source] ?? source,
     date: formatDate(item.occurredAt),
+    occurredAt: item.occurredAt,
+    semesterId: item.semesterId,
     status,
     rawPoints: typeof rawPoints === 'number' && Number.isFinite(rawPoints) ? rawPoints : null,
   };

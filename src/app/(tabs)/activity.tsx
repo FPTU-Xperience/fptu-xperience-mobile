@@ -46,9 +46,13 @@ export default function ActivityScreen() {
   const mode = view === 'quests' ? 'quests' : 'activities';
   return (
     <ListScreenLayout title="Hoạt động">
-      <FilterChips<'activities' | 'quests'> filters={[...VIEWS]} selected={mode} onSelect={(next) => router.setParams({ view: next, questId: '' })} />
-      {mode === 'quests' ? <SchoolQuestPanel questId={questId} onClear={() => router.setParams({ questId: '' })} />
-        : <ActivityDirectory key={clubFilter ?? 'all'} clubId={clubFilter} clubName={clubName} />}
+      <View style={styles.viewSwitcher}>
+        <FilterChips<'activities' | 'quests'> filters={[...VIEWS]} selected={mode} onSelect={(next) => router.setParams({ view: next, questId: '' })} />
+      </View>
+      <View style={styles.directory}>
+        {mode === 'quests' ? <SchoolQuestPanel questId={questId} onClear={() => router.setParams({ questId: '' })} />
+          : <ActivityDirectory key={clubFilter ?? 'all'} clubId={clubFilter} clubName={clubName} />}
+      </View>
     </ListScreenLayout>
   );
 }
@@ -217,7 +221,7 @@ function ActivityDirectory({ clubId, clubName }: { clubId?: number; clubName?: s
   // Truyền dạng element (không phải component) để ô tìm kiếm không bị mất focus khi gõ
   const header = (
     <View>
-      <ScreenHeader campus={meta?.campus} title="Tất cả hoạt động sắp tới" />
+      <ScreenHeader campus={meta?.campus} title="Tìm hoạt động" />
       <SearchBar
         value={keyword}
         onChangeText={setKeyword}
@@ -298,6 +302,8 @@ function ActivityDirectory({ clubId, clubName }: { clubId?: number; clubName?: s
 const Separator = () => <View style={styles.separator} />;
 
 const styles = StyleSheet.create({
+  viewSwitcher: { flexShrink: 0, paddingBottom: 6 },
+  directory: { flex: 1, minHeight: 0 },
   // chừa chỗ cho custom tab bar + nút nổi ở giữa
   content: { paddingBottom: 140 },
   summary: {

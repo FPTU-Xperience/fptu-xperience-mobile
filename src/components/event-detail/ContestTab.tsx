@@ -29,7 +29,9 @@ export default function ContestTab({ contest }: { contest: ActivityContest }) {
       <Text style={styles.meta}>Điểm danh +{contest.attendancePoints ?? 0} · Công việc đã xác minh +{contest.verifiedActionPoints ?? 0} · Điểm chấm tối đa {contest.maxJudgePoints ?? 0}</Text>
       {!contest.standings?.length && <Text style={styles.meta}>Chưa có kết quả xếp hạng.</Text>}
       {contest.standings?.map((row) => <View key={row.userId} style={styles.row}>
-        <Text style={styles.rank}>#{row.rank}</Text><Text style={styles.name}>{row.displayName}</Text><Text style={styles.score}>{row.score} điểm</Text>
+        <Text style={styles.rank}>{row.rank > 0 ? `#${row.rank}` : '—'}</Text>
+        <Text style={styles.name}>{row.displayName}</Text>
+        <Text style={styles.score}>{row.rank > 0 ? `${row.score} điểm` : 'Chưa có kết quả'}</Text>
       </View>)}
       {contest.prizes?.map((prize) => <Text key={`${prize.rewardId}:${prize.fromRank}`} style={styles.meta}>
         Hạng {prize.fromRank === prize.toRank ? prize.fromRank : `${prize.fromRank}–${prize.toRank}`} · {prize.label || 'Phần thưởng theo hạng'}
