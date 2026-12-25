@@ -16,6 +16,8 @@ export interface Club {
   categoryLabel: string;
   groups: ClubFilterKey[];
   bannerColor: string;
+  coverImageUrl: string | null;
+  logoUrl: string | null;
   quote: string;
   iconKind: ClubIconKind;
   iconBg: string;

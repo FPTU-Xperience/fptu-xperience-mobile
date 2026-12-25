@@ -12,6 +12,7 @@
 // Field API không trả (màu banner, icon, quote…) sinh deterministic ở `uiDerive.ts`.
 
 import { apiFetch, currentSessionGeneration, toQuery } from '@/services/apiClient';
+import { clubImages } from '@/services/publicMedia';
 import { decorFor, initialsOf } from '@/services/uiDerive';
 import type { Club, ClubFeed, ClubFilter, ClubFilterKey, ClubIconKind, ClubTag } from '@/types/club';
 import type { ClubDetail, ClubLeader, ClubUpcomingEvent } from '@/types/clubDetail';
@@ -116,6 +117,7 @@ function toClub(dto: ClubDirectory): Club {
     categoryLabel: categoryLabel(dto.category),
     groups: [key],
     bannerColor: decor.banner,
+    ...clubImages(dto),
     quote: quoteFrom(dto.description, dto.name),
     iconKind: iconKindFor(dto.category),
     iconBg: decor.iconBg,
@@ -272,6 +274,7 @@ export async function fetchClubDetail(id: string): Promise<ClubDetail | null> {
     tagline: dto.tagline?.trim() || '',
     slogan: quoteFrom(dto.description, dto.name),
     bannerColor: decor.banner,
+    ...clubImages(dto),
     logoBg: decor.logoBg,
     logoCode: (dto.code ?? '').slice(0, 2).toUpperCase() || 'CLB',
     campusLabel: dto.campusCode ?? 'HAN CAMPUS',

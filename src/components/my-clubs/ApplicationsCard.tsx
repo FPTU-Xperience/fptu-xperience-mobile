@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Card from '@/components/common/Card';
+import PublicMedia from '@/components/common/PublicMedia';
 import type { Application, ApplicationResult, ApplicationTabKey, MyClub } from '@/types/myClubs';
 
 const RESULT: Record<ApplicationResult, { label: string; bg: string; color: string }> = {
@@ -34,13 +35,10 @@ export default function ApplicationsCard({ applications, approvedClubs = [], onF
   const approvedClubIds = new Set(approvedClubs.map((club) => club.id));
   const items = applications.filter((a) => a.tab === tab);
   const approvedItems = [
-    ...approvedClubIds,
-  ].map((clubId) => {
-    const club = approvedClubs.find((item) => item.id === clubId);
-    return club
-      ? { id: `membership-${club.id}`, clubName: club.name, appliedAt: '', result: 'approved' as const }
-      : null;
-  }).filter((item): item is { id: string; clubName: string; appliedAt: string; result: 'approved' } => item !== null);
+    ...new Map(approvedClubs.map((club) => [club.id, club])).values(),
+  ].map((club) => ({
+    id: `membership-${club.id}`, clubName: club.name, logoUrl: club.logoUrl, appliedAt: '', result: 'approved' as const,
+  }));
   const displayItems = tab === 'approved'
     ? [...approvedItems, ...approvedApplications.filter((a) => !approvedClubIds.has(a.clubId))]
     : items;
@@ -92,7 +90,9 @@ export default function ApplicationsCard({ applications, approvedClubs = [], onF
             return (
               <View key={a.id} style={styles.item}>
                 <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>{initials(a.clubName)}</Text>
+                  <PublicMedia kind="logo" uri={a.logoUrl}>
+                    <Text style={styles.avatarText}>{initials(a.clubName)}</Text>
+                  </PublicMedia>
                 </View>
                 <View style={styles.itemBody}>
                   <Text style={styles.itemName}>{a.clubName}</Text>
@@ -175,6 +175,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
+    overflow: 'hidden',
     backgroundColor: '#E5E7EB',
     alignItems: 'center',
     justifyContent: 'center',

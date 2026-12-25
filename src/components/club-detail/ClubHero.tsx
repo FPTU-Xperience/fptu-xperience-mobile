@@ -1,17 +1,22 @@
 // components/club-detail/ClubHero.tsx
 import { StyleSheet, Text, View } from 'react-native';
 
+import PublicMedia from '@/components/common/PublicMedia';
+
 type Props = {
   eyebrow: string;
   name: string;
   tagline: string;
   color: string;
+  coverImageUrl: string | null;
 };
 
-export default function ClubHero({ eyebrow, name, tagline, color }: Props) {
+export default function ClubHero({ eyebrow, name, tagline, color, coverImageUrl }: Props) {
   return (
     <View style={[styles.banner, { backgroundColor: color }]}>
-      <View style={styles.deco} />
+      <PublicMedia kind="cover" uri={coverImageUrl}>
+        <View style={styles.deco} />
+      </PublicMedia>
       <Text style={styles.eyebrow}>{eyebrow}</Text>
       <Text style={styles.name}>{name}</Text>
       <Text style={styles.tagline}>{tagline}</Text>

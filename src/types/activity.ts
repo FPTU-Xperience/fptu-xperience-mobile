@@ -18,6 +18,7 @@ export interface ActivityEvent {
   /** Dòng địa điểm nhỏ ở banner, vd: "HAN - Sảnh Innovation & Tòa Gamma" */
   bannerLocation: string;
   bannerColor: string;
+  coverImageUrl: string | null;
   day: string;
   month: string;
   dateBoxBg: string;

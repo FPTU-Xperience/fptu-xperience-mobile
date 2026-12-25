@@ -14,6 +14,7 @@
 
 import { apiFetch, toQuery } from '@/services/apiClient';
 import { campusInfo } from '@/services/campus';
+import { clubImages, publicImageUrl } from '@/services/publicMedia';
 import { decorFor } from '@/services/uiDerive';
 import type {
   RecoClub,
@@ -110,6 +111,7 @@ function toRecoEvent(item: StudentActivityItem): RecoEvent {
     title: item.title,
     bannerLocation: item.location || '',
     bannerColor: decor.banner,
+    coverImageUrl: publicImageUrl(item.coverImageUrl),
     day: pad(start.getDate()),
     month: String(start.getMonth() + 1).padStart(2, '0'),
     dateBoxBg: decor.dateBoxBg,
@@ -155,6 +157,7 @@ function toRecoClub(dto: ClubDirectory): RecoClub {
     hubLabel: dto.campusCode || 'HOLA CAMPUS',
     tagline: dto.description ?? '',
     bannerColor: decor.banner,
+    ...clubImages(dto),
     logoBg: decor.logoBg,
     logoText: (dto.code ?? '').slice(0, 2).toUpperCase() || 'CLB',
     schedule: dto.scheduleLabel ?? null,
@@ -187,6 +190,7 @@ function toRecoClubFromMeta(meta: {
     hubLabel: meta.campusCode || 'HOLA CAMPUS',
     tagline: '',
     bannerColor: decor.banner,
+    ...clubImages(),
     logoBg: decor.logoBg,
     logoText: (meta.clubCode ?? '').slice(0, 2).toUpperCase() || 'CLB',
     schedule: null,
@@ -273,7 +277,13 @@ async function loadAllClubs(query: RecommendationQuery): Promise<RecoClub[]> {
       const items = rec.items
         .map((r) => toRecoClubFromMeta(r.club))
         .filter((c) => matchesKeyword(c) && matchesCategory(c));
-      if (items.length) return items.slice(0, CLUBS_MAX_POOL);
+      if (items.length) {
+        // The recommendation contract carries club identity but no public media.
+        // Join with a single directory read, without changing ranking or visibility.
+        const directory = await apiFetch<ClubDirectory[]>('/api/clubs?active=true', { timeoutMs: 5000 }).catch(() => []);
+        const byId = new Map((Array.isArray(directory) ? directory : []).map((club) => [String(club.id), club]));
+        return items.slice(0, CLUBS_MAX_POOL).map((club) => ({ ...club, ...clubImages(byId.get(club.id)) }));
+      }
     }
   } catch {
     // Rơi xuống danh sách CLB thật bên dưới.

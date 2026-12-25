@@ -10,6 +10,7 @@
 // (tab pending); bị từ chối / đã rút → tab history.
 
 import { apiFetch, toQuery } from '@/services/apiClient';
+import { publicImageUrl } from '@/services/publicMedia';
 import { decorFor } from '@/services/uiDerive';
 import type {
   Application,
@@ -71,6 +72,7 @@ export async function fetchMyClubs(campus = ''): Promise<MyClubsFeed> {
         hubLabel: m.clubCode || 'CLUBHUB',
         tagline: m.requestMessage ?? '',
         bannerColor: decor.banner,
+        logoUrl: publicImageUrl(m.logoUrl),
         logoBg: decor.logoBg,
         logoCode: (m.clubCode ?? '').slice(0, 2).toUpperCase() || 'CLB',
         nextActivity: null, // gắn bên dưới
@@ -80,6 +82,7 @@ export async function fetchMyClubs(campus = ''): Promise<MyClubsFeed> {
         id: String(m.id),
         clubId: String(m.clubId),
         clubName: m.clubName,
+        logoUrl: publicImageUrl(m.logoUrl),
         appliedAt: formatDate(m.requestedAtUtc),
         tab,
         result,
@@ -138,6 +141,7 @@ async function fetchFeaturedClubs(
       .map((c) => ({
         id: String(c.id),
         name: c.name,
+        logoUrl: publicImageUrl(c.logoUrl),
         tag: (c.category || 'CLB').toUpperCase(),
         tagBg: '#E0F2F1',
         tagColor: '#0F766E',

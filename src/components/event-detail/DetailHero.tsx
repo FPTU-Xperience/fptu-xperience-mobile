@@ -1,16 +1,21 @@
 // components/event-detail/DetailHero.tsx
 import { StyleSheet, Text, View } from 'react-native';
 
+import PublicMedia from '@/components/common/PublicMedia';
+
 type Props = {
   title: string;
   hubLabel: string;
   color: string;
+  coverImageUrl: string | null;
 };
 
-export default function DetailHero({ title, hubLabel, color }: Props) {
+export default function DetailHero({ title, hubLabel, color, coverImageUrl }: Props) {
   return (
     <View style={[styles.banner, { backgroundColor: color }]}>
-      <View style={styles.deco} />
+      <PublicMedia kind="cover" uri={coverImageUrl}>
+        <View style={styles.deco} />
+      </PublicMedia>
       <View style={styles.pill}>
         <View style={styles.pillDot} />
         <Text style={styles.pillText}>{hubLabel}</Text>
