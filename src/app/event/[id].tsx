@@ -220,7 +220,12 @@ export default function EventDetailScreen() {
           <ScrollView
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}>
-            <DetailHero title={detail.title} hubLabel={detail.hubLabel} color={detail.bannerColor} />
+            <DetailHero
+              title={detail.title}
+              hubLabel={detail.hubLabel}
+              color={detail.bannerColor}
+              coverImageUrl={detail.coverImageUrl}
+            />
             <DetailSummary
               detail={detail}
               register={registerState}

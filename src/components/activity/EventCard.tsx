@@ -10,6 +10,7 @@ import {
 } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import PublicMedia from '@/components/common/PublicMedia';
 import type { ActivityEvent, ActivityStatus, VenueKind } from '@/types/activity';
 
 const STATUS_LABEL: Record<ActivityStatus, string> = {
@@ -49,7 +50,9 @@ export default function EventCard({
     <View style={styles.card}>
       {/* Banner */}
       <View style={[styles.banner, { backgroundColor: event.bannerColor }]}>
-        <View style={styles.bannerDeco} />
+        <PublicMedia kind="cover" uri={event.coverImageUrl}>
+          <View style={styles.bannerDeco} />
+        </PublicMedia>
         <View style={styles.bannerTop}>
           <View style={styles.clubRow}>
             <View style={styles.clubBar} />

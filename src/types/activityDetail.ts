@@ -80,6 +80,7 @@ export interface ActivityDetail {
   title: string;
   status: ActivityStatus;
   bannerColor: string;
+  coverImageUrl: string | null;
   hubLabel: string;
   day: string;
   /** Số tháng, vd: "11" */

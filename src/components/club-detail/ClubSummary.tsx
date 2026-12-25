@@ -2,6 +2,7 @@
 import { CalendarDays, MapPin } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
+import PublicMedia from '@/components/common/PublicMedia';
 import type { ClubDetail } from '@/types/clubDetail';
 
 type Props = { club: ClubDetail };
@@ -11,8 +12,10 @@ export default function ClubSummary({ club }: Props) {
     <View style={styles.card}>
       <View style={styles.top}>
         <View style={[styles.logo, { backgroundColor: club.logoBg }]}>
-          <Text style={styles.logoSmall}>CLUBHUB</Text>
-          <Text style={styles.logoCode}>{club.logoCode}</Text>
+          <PublicMedia kind="logo" uri={club.logoUrl}>
+            <Text style={styles.logoSmall}>CLUBHUB</Text>
+            <Text style={styles.logoCode}>{club.logoCode}</Text>
+          </PublicMedia>
         </View>
 
         <View style={styles.info}>
@@ -66,6 +69,7 @@ const styles = StyleSheet.create({
     width: 76,
     height: 88,
     borderRadius: 16,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },

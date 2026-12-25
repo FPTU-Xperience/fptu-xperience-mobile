@@ -65,6 +65,7 @@ export interface ClubDirectory {
   category: string;
   description: string;
   logoUrl: string | null;
+  coverImageUrl?: string | null;
   contactEmail: string;
   contactPhone: string;
   scheduleLabel: string | null;

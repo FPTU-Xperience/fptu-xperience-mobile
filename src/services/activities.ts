@@ -16,6 +16,7 @@
 import { randomUUID } from 'expo-crypto';
 
 import { apiFetch, toQuery } from '@/services/apiClient';
+import { publicImageUrl } from '@/services/publicMedia';
 import {
   decorFor,
   formatTimes,
@@ -79,6 +80,7 @@ function toActivityEvent(item: StudentActivityItem): ActivityEvent {
     title: item.title,
     bannerLocation: item.location || '',
     bannerColor: decor.banner,
+    coverImageUrl: publicImageUrl(item.coverImageUrl),
     day: t.day,
     month: t.monthLabel,
     dateBoxBg: decor.dateBoxBg,
@@ -163,6 +165,7 @@ export async function fetchActivityDetail(id: string): Promise<ActivityDetail | 
     title: item.title,
     status: toActivityStatus(item.status),
     bannerColor: decor.banner,
+    coverImageUrl: publicImageUrl(item.coverImageUrl),
     hubLabel: item.clubName || item.clubCode || 'CLUBHUB',
     day: t.day,
     month: t.month,

@@ -17,6 +17,7 @@ export interface MyClub {
   hubLabel: string;
   tagline: string;
   bannerColor: string;
+  logoUrl: string | null;
   logoBg: string;
   logoCode: string;
   nextActivity: MyClubActivity | null;
@@ -26,6 +27,7 @@ export interface Application {
   id: string;
   clubId: string;
   clubName: string;
+  logoUrl: string | null;
   appliedAt: string;
   tab: ApplicationTabKey;
   result: ApplicationResult;
@@ -34,6 +36,7 @@ export interface Application {
 export interface FeaturedClub {
   id: string;
   name: string;
+  logoUrl: string | null;
   tag: string;
   tagBg: string;
   tagColor: string;

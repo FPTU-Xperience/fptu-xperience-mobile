@@ -42,6 +42,7 @@ export interface RecoEvent {
   title: string;
   bannerLocation: string;
   bannerColor: string;
+  coverImageUrl: string | null;
   day: string;
   /** Số tháng, vd: "11" */
   month: string;
@@ -63,6 +64,8 @@ export interface RecoClub {
   hubLabel: string;
   tagline: string;
   bannerColor: string;
+  coverImageUrl: string | null;
+  logoUrl: string | null;
   logoBg: string;
   logoText: string;
   /** null = chưa cập nhật lịch */

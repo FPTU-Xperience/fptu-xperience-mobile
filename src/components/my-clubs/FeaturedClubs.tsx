@@ -2,6 +2,7 @@
 import { Plus } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import PublicMedia from '@/components/common/PublicMedia';
 import type { FeaturedClub } from '@/types/myClubs';
 
 type Props = {
@@ -43,7 +44,10 @@ export default function FeaturedClubs({
               <View style={[styles.tag, { backgroundColor: c.tagBg }]}>
                 <Text style={[styles.tagText, { color: c.tagColor }]}>{c.tag}</Text>
               </View>
-              <Text style={styles.name}>{c.name}</Text>
+              <View style={styles.identity}>
+                {c.logoUrl && <View style={styles.logo}><PublicMedia kind="logo" uri={c.logoUrl} /></View>}
+                <Text style={styles.name}>{c.name}</Text>
+              </View>
               <Text style={styles.desc} numberOfLines={3}>
                 {c.description}
               </Text>
@@ -93,7 +97,9 @@ const styles = StyleSheet.create({
   },
   tag: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   tagText: { fontSize: 9.5, fontWeight: '800', letterSpacing: 0.4 },
-  name: { fontSize: 15, fontWeight: '800', color: '#111827', marginTop: 10 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
+  logo: { width: 28, height: 28, borderRadius: 7, overflow: 'hidden', backgroundColor: '#F3F4F6' },
+  name: { flex: 1, fontSize: 15, fontWeight: '800', color: '#111827' },
   desc: { fontSize: 11.5, lineHeight: 16, color: '#6B7280', marginTop: 4, minHeight: 48 },
   join: {
     marginTop: 12,

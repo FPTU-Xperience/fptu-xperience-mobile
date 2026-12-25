@@ -2,6 +2,7 @@
 import { CalendarDays, ChevronDown } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import PublicMedia from '@/components/common/PublicMedia';
 import type { RecoClub } from '@/types/recommendation';
 
 const BANNER_HEIGHT = 120;
@@ -17,13 +18,17 @@ export default function RecoClubCard({ club, onPress }: Props) {
   return (
     <Pressable style={styles.card} onPress={() => onPress(club)}>
       <View style={[styles.banner, { backgroundColor: club.bannerColor }]}>
-        <View style={styles.deco} />
+        <PublicMedia kind="cover" uri={club.coverImageUrl}>
+          <View style={styles.deco} />
+        </PublicMedia>
         <Text style={styles.hub}>{club.hubLabel}</Text>
         <Text style={styles.tagline}>{club.tagline}</Text>
       </View>
 
       <View style={[styles.logo, { backgroundColor: club.logoBg }]}>
-        <Text style={styles.logoText}>{club.logoText}</Text>
+        <PublicMedia kind="logo" uri={club.logoUrl}>
+          <Text style={styles.logoText}>{club.logoText}</Text>
+        </PublicMedia>
       </View>
 
       <View style={styles.body}>
@@ -105,6 +110,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 3,
     borderColor: '#fff',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,

@@ -130,6 +130,7 @@ export default function ClubDetailScreen() {
               name={club.name}
               tagline={club.tagline}
               color={club.bannerColor}
+              coverImageUrl={club.coverImageUrl}
             />
             <ClubSummary club={club} />
             <AboutCard heading={club.aboutHeading} text={club.aboutText} hashtags={club.hashtags} />

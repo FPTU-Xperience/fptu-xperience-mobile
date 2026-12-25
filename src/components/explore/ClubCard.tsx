@@ -9,6 +9,7 @@ import {
 } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import PublicMedia from '@/components/common/PublicMedia';
 import type { Club, ClubIconKind, TagTone } from '@/types/club';
 
 const ICONS: Record<ClubIconKind, LucideIcon> = {
@@ -39,7 +40,9 @@ export default function ClubCard({ club, onPressDetail, onPressBookmark }: Props
     <View style={styles.card}>
       {/* Banner */}
       <View style={[styles.banner, { backgroundColor: club.bannerColor }]}>
-        <View style={styles.deco} />
+        <PublicMedia kind="cover" uri={club.coverImageUrl}>
+          <View style={styles.deco} />
+        </PublicMedia>
         <View style={styles.bannerTop}>
           <View style={styles.category}>
             <Text style={styles.categoryText}>{club.categoryLabel}</Text>
@@ -53,8 +56,10 @@ export default function ClubCard({ club, onPressDetail, onPressBookmark }: Props
 
       {/* Icon nổi */}
       <View style={[styles.iconBox, { backgroundColor: club.iconBg }]}>
-        <Icon size={club.iconLabel ? 22 : 28} color="#fff" />
-        {club.iconLabel ? <Text style={styles.iconLabel}>{club.iconLabel}</Text> : null}
+        <PublicMedia kind="logo" uri={club.logoUrl}>
+          <Icon size={club.iconLabel ? 22 : 28} color="#fff" />
+          {club.iconLabel ? <Text style={styles.iconLabel}>{club.iconLabel}</Text> : null}
+        </PublicMedia>
       </View>
 
       {/* Body */}
@@ -154,6 +159,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 3,
     borderColor: '#fff',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 1,

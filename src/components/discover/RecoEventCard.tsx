@@ -2,6 +2,7 @@
 import { ArrowUpRight, Clock, MapPin } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import PublicMedia from '@/components/common/PublicMedia';
 import type { RecoEvent, RecoEventStatus } from '@/types/recommendation';
 
 const STATUS: Record<RecoEventStatus, { label: string; dot: string }> = {
@@ -20,7 +21,9 @@ export default function RecoEventCard({ event, onPress }: Props) {
   return (
     <Pressable style={styles.card} onPress={() => onPress(event)}>
       <View style={[styles.banner, { backgroundColor: event.bannerColor }]}>
-        <View style={styles.deco} />
+        <PublicMedia kind="cover" uri={event.coverImageUrl}>
+          <View style={styles.deco} />
+        </PublicMedia>
         <View style={styles.top}>
           <View style={styles.clubRow}>
             <View style={styles.clubBar} />

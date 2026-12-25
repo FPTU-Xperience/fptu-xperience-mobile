@@ -88,6 +88,9 @@ export default function ScheduleScreen() {
         // eyebrow="KHÔNG GIAN CỦA BẠN"
         title="Lịch trình của tôi"
       />
+      <View style={styles.studyScheduleAction}>
+        <ClubHubAction label="Lịch học cá nhân" path="/study-schedule" />
+      </View>
 
       <ScheduleTabs
         tabs={[
@@ -98,7 +101,6 @@ export default function ScheduleScreen() {
         selected={activeTab}
         onSelect={setTab}
       />
-      <View style={styles.content}><ClubHubAction label="Lịch học cá nhân" path="/study-schedule" /></View>
     </View>
   );
 
@@ -194,6 +196,7 @@ export default function ScheduleScreen() {
 const Separator = () => <View style={styles.separator} />;
 
 const styles = StyleSheet.create({
+  studyScheduleAction: { paddingHorizontal: 16 },
   // chừa chỗ cho custom tab bar + nút nổi ở giữa
   content: { paddingBottom: 140 },
   list: { paddingHorizontal: 16, gap: 12 },

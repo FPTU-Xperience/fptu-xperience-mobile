@@ -39,6 +39,8 @@ export interface ClubDetail {
   tagline: string;
   slogan: string;
   bannerColor: string;
+  coverImageUrl: string | null;
+  logoUrl: string | null;
   logoBg: string;
   logoCode: string;
   campusLabel: string;
