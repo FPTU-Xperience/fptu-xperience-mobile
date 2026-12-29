@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 
 import EventCard from '@/components/activity/EventCard';
-import SchoolQuestPanel from '@/components/activity/SchoolQuestPanel';
+import AchievementMissionPanel from '@/components/activity/AchievementMissionPanel';
 import ErrorState from '@/components/common/ErrorState';
 import FilterChips from '@/components/common/FilterChips';
 import InfiniteListFooter from '@/components/common/InfiniteListFooter';
@@ -50,7 +50,7 @@ export default function ActivityScreen() {
         <FilterChips<'activities' | 'quests'> filters={[...VIEWS]} selected={mode} onSelect={(next) => router.setParams({ view: next, questId: '' })} />
       </View>
       <View style={styles.directory}>
-        {mode === 'quests' ? <SchoolQuestPanel questId={questId} onClear={() => router.setParams({ questId: '' })} />
+        {mode === 'quests' ? <AchievementMissionPanel questId={questId} clearQuest={() => router.setParams({ questId: '' })} />
           : <ActivityDirectory key={clubFilter ?? 'all'} clubId={clubFilter} clubName={clubName} />}
       </View>
     </ListScreenLayout>

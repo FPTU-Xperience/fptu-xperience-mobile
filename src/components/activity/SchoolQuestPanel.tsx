@@ -1,32 +1,48 @@
 import { useRef, useState } from 'react';
-import { useRouter } from 'expo-router';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
-import { ArrowUpRight, CalendarDays, RefreshCw } from 'lucide-react-native';
+import { CalendarDays } from 'lucide-react-native';
 import { useApiState } from '@/hooks/useApiState';
-import { getApiErrorMessage } from '@/services/apiClient';
-import { fetchActivityDetail } from '@/services/activities';
-import { actOnSchoolQuest, fetchSchoolQuests, type SchoolQuest, type QuestParticipation } from '@/services/quests';
+import { ApiError, getApiErrorMessage } from '@/services/apiClient';
+import { useInfiniteList } from '@/hooks/useInfiniteList';
+import AchievementMissionCard from '@/components/activity/AchievementMissionCard';
+import MissionActivityLinks from '@/components/activity/MissionActivityLinks';
+import { achievementActivities, actOnSchoolQuest, fetchAchievementMissions, fetchRegistrableMissionActivities,
+  fetchSchoolQuests, linkedMissionActivities, type Mission, type SchoolQuest, type QuestParticipation } from '@/services/quests';
 import ErrorState from '@/components/common/ErrorState';
 
-const labels: Record<string, string> = { JOINED: 'Đang tham gia', READY_TO_COMPLETE: 'Đủ điều kiện xác nhận', COMPLETED: 'Đã hoàn thành',
+const labels: Record<string, string> = { JOINED: 'Đang tham gia', READY_TO_COMPLETE: 'Có thể nhận', COMPLETED: 'Đã hoàn thành',
   REQUIRES_REVALIDATION: 'Cần xác minh lại', UNAVAILABLE: 'Chưa tải được tiến độ xác minh' };
-const pillars: Record<string, string> = { Academic: 'Học thuật', Research: 'Nghiên cứu', Global: 'Hội nhập quốc tế',
-  CultureSports: 'Văn hóa & thể thao', Community: 'Cộng đồng', Entrepreneurship: 'Khởi nghiệp' };
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' });
-
-function QuestActivityLink({ id, index }: { id: number; index: number }) {
-  const router = useRouter();
-  const { data } = useApiState(() => fetchActivityDetail(String(id)), [id]);
-  return <Pressable style={styles.activityLink} accessibilityRole="link" onPress={() => router.push({ pathname: '/event/[id]', params: { id: String(id) } })}>
-    <Text style={styles.link}>{data?.title || `Xem hoạt động liên quan ${index + 1}`}</Text>
-    <ArrowUpRight size={15} color="#9A3412" />
-  </Pressable>;
-}
 
 export default function SchoolQuestPanel({ questId, onClear }: { questId?: string; onClear: () => void }) {
   const { data, loading, error, retry } = useApiState(fetchSchoolQuests);
-  const quests = data?.catalog.filter((quest) => !questId || quest.id === questId) ?? [];
+  const activityFeed = useApiState(fetchRegistrableMissionActivities);
+  const quests = (data?.catalog ?? []).filter((quest) => !questId || quest.id === questId)
+    .map((quest) => ({ ...quest, activities: linkedMissionActivities(quest.eligibleActivityIds, activityFeed.data) }))
+    .filter((quest) => questId || quest.activities.length);
+  const missions = useInfiniteList<Mission>(async (cursor) => {
+    if (questId) return { items: [], nextCursor: null };
+    const page = Number(cursor ?? 1);
+    try {
+      const result = await fetchAchievementMissions('SCHOOL', page);
+      return { items: result.items, nextCursor: result.hasMore ? page + 1 : null };
+    } catch (issue) {
+      if (issue instanceof ApiError && issue.status === 404) return { items: [], nextCursor: null };
+      throw issue;
+    }
+  }, [questId], { keyOf: (mission) => mission.id, getErrorMessage: getApiErrorMessage });
+  const achievements = questId ? [] : missions.items.map((mission) => ({
+    mission, activities: achievementActivities(mission, activityFeed.data),
+  })).filter(({ mission, activities }) => mission.kind !== 'ATTENDANCE' || activities.length);
+  const hasItems = Boolean(achievements.length || quests.length);
+  const isLoading = activityFeed.loading || loading || (!questId && missions.loading);
+  const loadError = error || activityFeed.error || (!questId && missions.error) || null;
+  const refresh = () => {
+    retry();
+    activityFeed.retry();
+    if (!questId) missions.retry();
+  };
   const [busy, setBusy] = useState<string | null>(null);
   const lock = useRef(false), pending = useRef<{ fingerprint: string; key: string } | null>(null);
   const act = async (quest: SchoolQuest, participation?: QuestParticipation) => {
@@ -39,43 +55,59 @@ export default function SchoolQuestPanel({ questId, onClear }: { questId?: strin
     finally { lock.current = false; setBusy(null); }
   };
   return <ScrollView style={styles.scroll} contentContainerStyle={styles.page}>
-    <View style={styles.toolbar}>
-      {questId && <Pressable style={styles.refresh} accessibilityRole="button" onPress={onClear}><Text style={styles.link}>Xem tất cả nhiệm vụ</Text></Pressable>}
-      <Pressable style={styles.refresh} accessibilityRole="button" onPress={retry} disabled={!!busy || loading}>
-        <RefreshCw size={15} color="#9A3412" />
-        <Text style={styles.link}>Tải lại tiến độ</Text>
+    {questId && <View style={styles.toolbar}>
+      <Pressable style={styles.refresh} accessibilityRole="button" onPress={onClear}>
+        <Text style={styles.link}>Xem tất cả nhiệm vụ</Text>
       </Pressable>
-    </View>
-    {loading ? <ActivityIndicator /> : error ? <ErrorState message={error} onRetry={retry} /> : !data || !quests.length ? <Text>Chưa có nhiệm vụ khả dụng.</Text> :
-      quests.map((quest) => {
+    </View>}
+    {!hasItems && (isLoading ? <ActivityIndicator /> : loadError ?
+      <ErrorState message={loadError} onRetry={refresh} /> : <Text>Chưa có nhiệm vụ khả dụng.</Text>)}
+    {hasItems && loadError && <Text style={styles.secondary} accessibilityRole="alert">Chưa tải được toàn bộ nhiệm vụ.</Text>}
+    {achievements.map(({ mission, activities }) => (
+      <AchievementMissionCard key={'achievement:' + mission.id} item={mission} activities={activities} />
+    ))}
+    {data && quests.map((quest) => {
         const participation = data.mine.find((row) => row.questId === quest.id);
         const state = participation?.effectiveStatus || '';
         const deadline = quest.deadline ? Date.parse(`${quest.deadline}T00:00:00+07:00`) : NaN;
         const expired = Number.isFinite(deadline) && data.asOf >= deadline + 86_400_000;
-        const actionable = participation ? state === 'READY_TO_COMPLETE' : quest.status === 'published' && !expired;
+        const actionable = participation ? state === 'READY_TO_COMPLETE' : quest.status === 'published' && !expired && quest.activities.length > 0;
         const closed = !participation && !actionable;
-        const status = closed ? (expired ? 'Đã hết hạn tham gia' : 'Chưa mở tham gia') : participation && (labels[state] || 'Đang tham gia');
-        const positive = state === 'COMPLETED' || state === 'READY_TO_COMPLETE';
-        return <View key={quest.id} style={[styles.card, closed && styles.closedCard]}>
-          {(Number.isFinite(deadline) || status) && <View style={styles.meta}>
+        const badge = expired && state !== 'COMPLETED' && state !== 'READY_TO_COMPLETE' ? 'EXPIRED' : state || (closed ? 'CLOSED' : 'AVAILABLE');
+        const status = badge === 'EXPIRED' ? 'Đã hết hạn' : badge === 'CLOSED' ? 'Chưa mở tham gia' : labels[badge] || 'Có thể nhận';
+        return <View key={'quest:' + quest.id} style={[styles.card, closed && styles.closedCard]}>
+          <View style={styles.meta}>
             {Number.isFinite(deadline) && <View style={styles.date}>
               <CalendarDays size={14} color="#526173" />
               <Text style={styles.secondary}>Hạn {dateFormat.format(deadline)}</Text>
             </View>}
-            {status && <Text style={[styles.status, positive && styles.positive]}>{status}</Text>}
-          </View>}
+            <Text style={[styles.status, badgeStyles[badge]]}>{status}</Text>
+          </View>
           <Text accessibilityRole="header" style={styles.title}>{quest.title}</Text>
           {!!quest.description && <Text style={styles.secondary}>{quest.description}</Text>}
-          {quest.criteria && <Text style={styles.criteria}>Tối thiểu {quest.criteria.minimumVerifiedContributions} đóng góp và {quest.criteria.minimumAllocatedPoints} điểm{pillars[quest.criteria.targetPillar] ? ` · ${pillars[quest.criteria.targetPillar]}` : ''}</Text>}
-          {participation && <Text style={styles.secondary}>{participation.verifiedContributionCount} đóng góp đã xác minh</Text>}
-          {quest.eligibleActivityIds.map((id, index) => <QuestActivityLink key={id} id={id} index={index} />)}
+          <MissionActivityLinks activities={quest.activities} />
           {actionable ? <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void act(quest, participation)} style={[styles.button, !!busy && styles.disabled]}>
             <Text style={styles.buttonText}>{busy === quest.id ? 'Đang xử lý…' : participation ? 'Xác nhận hoàn thành' : 'Tham gia nhiệm vụ'}</Text>
           </Pressable> : null}
         </View>;
       })}
+    {!questId && missions.moreError && <ErrorState message={missions.moreError} onRetry={missions.retry} />}
+    {!questId && missions.hasMore && !missions.moreError && (
+      <Pressable accessibilityRole="button" style={styles.refresh} disabled={missions.loadingMore}
+        onPress={() => void missions.loadMore()}>
+        <Text style={styles.link}>{missions.loadingMore ? 'Đang tải…' : 'Tải thêm nhiệm vụ'}</Text>
+      </Pressable>
+    )}
   </ScrollView>;
 }
+const badgeStyles = StyleSheet.create({
+  JOINED: { color: '#174CAA', backgroundColor: '#E3EFFF' },
+  READY_TO_COMPLETE: { color: '#166534', backgroundColor: '#E4F6E9' },
+  AVAILABLE: { color: '#166534', backgroundColor: '#E4F6E9' },
+  COMPLETED: { color: '#6334A2', backgroundColor: '#EEE5FB' },
+  EXPIRED: { color: '#A32424', backgroundColor: '#FDE8E8' },
+}) as Record<string, import('react-native').TextStyle>;
+
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   page: { padding: 16, paddingTop: 6, paddingBottom: 24, gap: 12, width: '100%', maxWidth: 760, alignSelf: 'center' },
@@ -88,9 +120,6 @@ const styles = StyleSheet.create({
   date: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   secondary: { color: '#526173', fontSize: 13, lineHeight: 19 },
   status: { borderRadius: 20, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: '#E8EEF6', color: '#364861', fontSize: 12, fontWeight: '700' },
-  positive: { color: '#166534', backgroundColor: '#E4F6E9' },
-  criteria: { color: '#37475D', fontSize: 13, lineHeight: 19, backgroundColor: '#EFF3F8', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7 },
-  activityLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start' },
   link: { color: '#9A3412', flexShrink: 1, fontWeight: '600' },
   button: { padding: 10, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: '#B64117', borderRadius: 10 },
   buttonText: { color: '#fff', fontWeight: '700' },

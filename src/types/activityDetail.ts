@@ -74,6 +74,9 @@ export interface AttendanceInfo {
 export interface ActivityDetail {
   clubId: number;
   semesterId?: string;
+  organizerCampusCode?: string | null;
+  discoveryTags?: { id: string; label: string; kind: string }[];
+  sourceStatus?: string;
   canRegister: boolean;
   isEligible: boolean;
   id: string;

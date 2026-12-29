@@ -1,5 +1,55 @@
 import { apiFetch, toQuery } from './apiClient';
 import { randomUUID } from 'expo-crypto';
+import { fetchActivities } from '@/services/activities';
+import type { ActivityEvent } from '@/types/activity';
+
+export type MissionScope = 'SCHOOL' | 'CLUB';
+
+export interface Mission {
+  id: string;
+  title: string;
+  description: string;
+  kind: 'ATTENDANCE' | 'TENURE';
+  clubName: string | null;
+  tenureClubName: string | null;
+  semesterCode: string | null;
+  current: number;
+  target: number;
+  percent: number;
+  needsMembership: boolean;
+  awardedAt: string | null;
+  reward: { label: string; available: boolean };
+  clubId: number;
+  activities: { id: number; title: string }[];
+}
+
+export function fetchAchievementMissions(scope: MissionScope, page: number) {
+  return apiFetch<{ items: Mission[]; page: number; hasMore: boolean }>('/api/achievement-missions' + toQuery({ scope, page }));
+}
+
+export async function fetchRegistrableMissionActivities() {
+  const events: ActivityEvent[] = [];
+  for (let page = 1; page <= 1000; page++) {
+    const result = await fetchActivities({ cursor: page, limit: 100 });
+    events.push(...result.events.filter((event) => event.canRegister && event.status !== 'ended'));
+    if (result.nextCursor === null || result.nextCursor === undefined) return events;
+  }
+  throw new Error('Danh sách hoạt động vượt giới hạn tải.');
+}
+
+export function linkedMissionActivities(ids: number[], events: ActivityEvent[] | null) {
+  const available = new Map(events?.map((event) => [Number(event.id), event]));
+  return ids.flatMap((id) => {
+    const activity = available.get(id);
+    return activity ? [activity] : [];
+  });
+}
+
+export function achievementActivities(mission: Mission, events: ActivityEvent[] | null) {
+  return mission.clubId > 0 && !mission.activities.length
+    ? (events ?? []).filter((event) => event.clubId === mission.clubId)
+    : linkedMissionActivities(mission.activities.map((activity) => activity.id), events);
+}
 
 export interface SchoolQuest {
   id: string; title: string; description: string; semesterCode: string; campusCode: string;
