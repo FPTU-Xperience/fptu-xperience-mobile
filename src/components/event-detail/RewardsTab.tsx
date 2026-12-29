@@ -13,8 +13,8 @@ import type { ActivityContest } from './ContestTab';
 export default function RewardsTab({ activity, contest }: { activity: ActivityDetail; contest: ApiState<ActivityContest | null> }) {
   const router = useRouter();
   const { data, loading, error, retry } = useApiState(
-    () => fetchActivityCampusRewards(activity.id, activity.semesterId),
-    [activity.id, activity.semesterId],
+    () => fetchActivityCampusRewards(activity),
+    [activity.id, activity.clubId, activity.semesterId, activity.sourceStatus, activity.organizerCampusCode, activity.discoveryTags],
   );
   const rewards = (data?.rewards ?? []).filter((reward) => reward.condition !== 'CONTEST_RANK' || contest.data?.enabled !== false);
   const prizes = activity.clubId > 0 && contest.data?.enabled ? contest.data.prizes ?? [] : [];
@@ -26,8 +26,9 @@ export default function RewardsTab({ activity, contest }: { activity: ActivityDe
         {loading && <ActivityIndicator color="#F97316" />}
         {error && <ErrorState message={error} onRetry={retry} />}
         {data?.questUnavailable && <ErrorState message="Chưa tải được phần thưởng nhiệm vụ." onRetry={retry} />}
+        {data?.tagUnavailable && <ErrorState message="Chưa tải được quà theo tag." onRetry={retry} />}
         {contest.error && <ErrorState message="Chưa tải được cấu hình thứ hạng." onRetry={contest.retry} />}
-        {data && !data.questUnavailable && contest.data && !rewards.length && !prizes.length &&
+        {data && !data.questUnavailable && !data.tagUnavailable && contest.data && !rewards.length && !prizes.length &&
           <Text style={styles.copy}>Hoạt động này chưa công bố phần thưởng.</Text>}
       </Card>
       {rewards.map((reward) => (

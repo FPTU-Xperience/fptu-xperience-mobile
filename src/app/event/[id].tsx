@@ -2,7 +2,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
-import ClubHubAction from '@/components/common/ClubHubAction';
 import { shareClubHub } from '@/services/clubHubLinks';
 import type { OpenSession } from '@/services/scan';
 
@@ -235,11 +234,7 @@ export default function EventDetailScreen() {
 
             <DetailTabs tabs={tabs} selected={currentTab} onSelect={setTab} />
 
-            {currentTab === 'overview' && <>
-              <OverviewTab detail={detail} />
-              {detail.status === 'ended' && <ClubHubAction label="Tổng kết và phản hồi"
-                path={`/activity/${encodeURIComponent(detail.id)}?tab=recap`} />}
-            </>}
+            {currentTab === 'overview' && <OverviewTab detail={detail} />}
             {currentTab === 'rewards' && <RewardsTab key={detail.id} activity={detail} contest={contest} />}
             {currentTab === 'overview' && contest.error && <ErrorState message="Không tải được thông tin bảng xếp hạng." onRetry={contest.retry} />}
             {currentTab === 'documents' && <DocumentsTab items={detail.documents} error={resourceError} />}

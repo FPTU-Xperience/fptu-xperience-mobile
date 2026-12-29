@@ -22,12 +22,18 @@ type Contribution = {
 };
 const pillarChoices = [['Academic', 'Học thuật'], ['Research', 'Nghiên cứu'], ['Global', 'Hội nhập quốc tế'], ['CultureSports', 'Văn hóa & thể thao'], ['Community', 'Cộng đồng'], ['Entrepreneurship', 'Khởi nghiệp'], ['RealWorldWork', 'Kinh nghiệm làm việc']];
 const choices = {
-  tier: ['T1', 'T2', 'T3', 'T4', 'T5'].map((name) => [name, name]),
+  tier: [
+    ['T1', 'Tối đa 2 giờ · 10 điểm nền'],
+    ['T2', 'Khoảng nửa ngày · 25 điểm nền'],
+    ['T3', '8–30 giờ · 60 điểm nền'],
+    ['T4', '30–100 giờ · 150 điểm nền'],
+    ['T5', 'Dự án cả học kỳ · 400 điểm nền'],
+  ],
   role: [['Participant', 'Tham gia'], ['Contributor', 'Đóng góp'], ['Product', 'Tạo sản phẩm'], ['Organizer', 'Tổ chức'], ['Leader', 'Dẫn dắt']],
   scale: [['Club', 'CLB'], ['Campus', 'Cơ sở'], ['FptEducation', 'FPT Education'], ['National', 'Quốc gia'], ['International', 'Quốc tế']],
   result: [['None', 'Tham gia'], ['Finalist', 'Chung kết'], ['Prize', 'Đạt giải'], ['RealWorldOutput', 'Có sản phẩm']],
 };
-const labels = { tier: 'Cấp độ', role: 'Vai trò', scale: 'Quy mô', result: 'Kết quả' };
+const labels = { tier: 'Mức đóng góp đề xuất', role: 'Vai trò', scale: 'Quy mô', result: 'Kết quả' };
 const initialAttributes: Attributes = { tier: 'T1', role: 'Participant', scale: 'National', result: 'None', pillarWeights: [{ pillar: 'Academic', weight: 1 }] };
 const mimeTypes = ['application/pdf', 'image/png', 'image/jpeg'];
 const base = '/api/contributions';

@@ -224,6 +224,7 @@ export interface StudentActivityItem {
   clubCode: string;
   clubName: string;
   organizerCampusCode?: string | null;
+  discoveryTags?: { id: string; label: string; kind: string }[];
   title: string;
   description: string;
   coverImageUrl: string | null;
