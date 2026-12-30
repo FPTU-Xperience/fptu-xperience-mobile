@@ -5,26 +5,20 @@ import logo from '@/assets/fptux.png';
 
 export default function BrandHeader() {
   return (
-    <View style={styles.wrap}>
-      <View style={styles.brandRow}>
-        <Image source={logo} style={styles.logo} contentFit="contain" alt="FPTU Xperience" />
-        <Text style={styles.brand}>clubhub.</Text>
+    <View style={styles.brandRow}>
+      <Image source={logo} style={styles.logo} contentFit="contain" alt="FPTU Xperience" />
+      <View style={styles.wordmark}>
+        <Text accessibilityRole="header" style={styles.brand}>clubhub.</Text>
+        <Text style={styles.portalText}>FPTU Xperience</Text>
       </View>
-      <Text style={styles.campus}>FPTU TP.HCM</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', paddingTop: 12 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
-  logo: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brand: { fontSize: 36, fontWeight: '800', color: '#111827', letterSpacing: -0.5 },
-  campus: { marginTop: 10, fontSize: 13, fontWeight: '700', color: '#52657A' },
+  portalText: { fontSize: 12, fontWeight: '600', color: '#6B7280' },
+  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  wordmark: { flexShrink: 1 },
+  logo: { width: 38, height: 38 },
+  brand: { fontSize: 26, lineHeight: 30, fontWeight: '800', color: '#111827', letterSpacing: -0.5 },
 });

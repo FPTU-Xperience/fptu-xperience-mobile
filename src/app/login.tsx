@@ -1,14 +1,13 @@
-// app/login.tsx
 import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ALLOWED_DOMAINS } from '@/constants/auth';
-import BrandHeader from '@/components/login/BrandHeader';
 import ErrorState from '@/components/common/ErrorState';
+import BrandHeader from '@/components/login/BrandHeader';
+import CampusList from '@/components/login/CampusList';
 import EmailLoginForm from '@/components/login/EmailLoginForm';
 import HelpNote from '@/components/login/HelpNote';
-import PromoCard from '@/components/login/PromoCard';
 import SsoSection from '@/components/login/SsoSection';
 import { useAuth } from '@/providers/AuthProvider';
 import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
@@ -17,95 +16,91 @@ import { getApiErrorMessage } from '@/services/apiClient';
 export default function LoginScreen() {
   const { signIn, signInWithEmail, sessionExpired } = useAuth();
   const showError = useErrorNotice();
-  const [loading, setLoading] = useState(false);
-  const [emailLoading, setEmailLoading] = useState(false);
+  const [pendingMethod, setPendingMethod] = useState<'google' | 'email' | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
 
-  // Google Sign-In đã được build vào APK chưa? (EXPO_PUBLIC_* inline lúc build).
-  // Chỉ hiện notice "chưa có Google client ID" khi THẬT SỰ thiếu client ID — tránh
-  // cảnh báo sai trong build đã nạp sẵn EXPO_PUBLIC_GOOGLE_CLIENT_ID (qua CI secret).
-  const googleAvailable = Platform.OS !== 'web' && Boolean(process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID?.trim());
+  // Expo inlines the Google client ID at build time.
+  const hasGoogleClientId = Platform.OS !== 'web' && Boolean(process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID?.trim());
 
   const handleGoogle = async () => {
-    if (loading) return;
-    setLoading(true);
+    if (pendingMethod || !hasGoogleClientId) return;
+    setPendingMethod('google');
     try {
-      // Google Sign-In thật (expo-auth-session) → POST /api/auth/google → lưu SecureStore.
-      // Thành công => guard của Stack.Protected tự đưa app vào màn chính.
       await signIn();
     } catch (e) {
       showError('Chưa thể đăng nhập bằng Google', e);
     } finally {
-      setLoading(false);
+      setPendingMethod(null);
     }
   };
 
   const handleEmail = async (email: string, password: string) => {
-    if (emailLoading) return;
-    setEmailLoading(true);
+    if (pendingMethod) return;
+    setPendingMethod('email');
     setEmailError(null);
     try {
-      // POST /api/auth/email-login → lưu SecureStore. Thành công => guard tự chuyển màn.
       await signInWithEmail(email, password);
     } catch (e) {
       setEmailError(getApiErrorMessage(e));
     } finally {
-      setEmailLoading(false);
+      setPendingMethod(null);
     }
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe}>
       <ScrollView
+        automaticallyAdjustKeyboardInsets
+        bounces={false}
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        overScrollMode="never"
         showsVerticalScrollIndicator={false}>
-        <BrandHeader />
-        <PromoCard />
-        {!googleAvailable && sessionExpired && <ErrorState compact message="Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." />}
-        <EmailLoginForm
-          onSubmit={handleEmail}
-          loading={emailLoading}
-          error={emailError}
-          onClearError={() => setEmailError(null)}
-        />
-        {googleAvailable && <SsoSection
-          domains={ALLOWED_DOMAINS}
-          loading={loading}
-          sessionExpired={sessionExpired}
-          onPressGoogle={handleGoogle}
-        />}
-        <HelpNote />
-
-        <Text style={styles.terms}>
-          Bằng việc đăng nhập, bạn đồng ý với{' '}
-          <Text style={styles.link}>Điều khoản dịch vụ</Text> và{' '}
-          <Text style={styles.link}>Chính sách quyền riêng tư</Text> của FPTU Xperience.
-        </Text>
-
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>
-            <Text style={styles.footerBrand}>clubhub.</Text> — Một phần của hành trình FPTU
-            Xperience
-          </Text>
+        <View style={styles.column}>
+          <BrandHeader />
+          {sessionExpired && <ErrorState compact message="Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." />}
+          <EmailLoginForm
+            onSubmit={handleEmail}
+            loading={pendingMethod === 'email'}
+            disabled={pendingMethod !== null}
+            error={emailError}
+            onClearError={() => setEmailError(null)}
+          />
+          {hasGoogleClientId && <SsoSection
+            domains={ALLOWED_DOMAINS}
+            loading={pendingMethod === 'google'}
+            disabled={pendingMethod !== null || !hasGoogleClientId}
+            available={hasGoogleClientId}
+            onPressGoogle={handleGoogle}
+          />}
+          <View style={styles.footer}>
+            <CampusList campuses={['TP. Hồ Chí Minh']} />
+            <HelpNote />
+            <Text style={styles.terms}>
+              Khi đăng nhập, bạn đồng ý với Điều khoản dịch vụ và Chính sách quyền riêng tư.
+            </Text>
+          </View>
         </View>
       </ScrollView>
-
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#fff' },
-  content: { paddingHorizontal: 20, paddingBottom: 32, alignSelf: 'center', maxWidth: 540, width: '100%' },
+  content: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+  },
+  column: { width: '100%', maxWidth: 420, gap: 6 },
+  footer: { borderTopWidth: 1, borderColor: '#E5E7EB', paddingTop: 4, gap: 3 },
   terms: {
-    fontSize: 11.5,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 16,
     color: '#6B7280',
     textAlign: 'center',
-    marginTop: 24,
   },
-  link: { color: '#F97316', textDecorationLine: 'underline', fontWeight: '600' },
-  footer: { alignItems: 'center', marginTop: 20 },
-  footerText: { fontSize: 11, color: '#9CA3AF' },
-  footerBrand: { fontWeight: '800', color: '#6B7280' },
 });
