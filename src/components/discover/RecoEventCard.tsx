@@ -19,7 +19,7 @@ export default function RecoEventCard({ event, onPress }: Props) {
   const status = STATUS[event.status];
 
   return (
-    <Pressable style={styles.card} onPress={() => onPress(event)}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Xem chi tiết ${event.title}`} style={styles.card} onPress={() => onPress(event)}>
       <View style={[styles.banner, { backgroundColor: event.bannerColor }]}>
         <PublicMedia kind="cover" uri={event.coverImageUrl}>
           <View style={styles.deco} />

@@ -81,7 +81,7 @@ export default function AppTabBar({
                     // Nút giữa: vòng tròn cam nổi lên trên thanh bar
                     if (config.center) {
                         return (
-                            <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} onPress={onPress} style={styles.centerSlot}>
+                            <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} aria-selected={focused} onPress={onPress} style={styles.centerSlot}>
                                 <View style={styles.centerButton}>
                                     <Icon size={28} color="#fff" strokeWidth={2} />
                                 </View>
@@ -95,7 +95,7 @@ export default function AppTabBar({
                     }
 
                     return (
-                        <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} onPress={onPress} style={styles.tab}>
+                        <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} aria-selected={focused} onPress={onPress} style={styles.tab}>
                             <Icon size={24} color={color} strokeWidth={focused ? 2.4 : 2} />
                             <Text style={[styles.label, { color }]} numberOfLines={1}>
                                 {config.label}
@@ -111,7 +111,8 @@ export default function AppTabBar({
 const styles = StyleSheet.create({
     tabBar: {
         // Reserve the space used by the raised schedule button above the white bar.
-        paddingTop: 22,
+        paddingTop: 8,
+        backgroundColor: '#F3F7FB',
     },
     container: {
         flexDirection: 'row',
@@ -121,6 +122,12 @@ const styles = StyleSheet.create({
         paddingTop: 10,
         borderTopLeftRadius: 20,
         borderTopRightRadius: 20,
+        borderBottomLeftRadius: 20,
+        borderBottomRightRadius: 20,
+        marginHorizontal: 8,
+        marginBottom: 4,
+        borderWidth: 1,
+        borderColor: '#E0E7EF',
         shadowColor: '#000',
         shadowOffset: { width: 0, height: -2 },
         shadowOpacity: 0.08,
@@ -144,13 +151,13 @@ const styles = StyleSheet.create({
         paddingVertical: 4,
     },
     centerButton: {
-        width: 64,
-        height: 64,
-        borderRadius: 32,
+        width: 48,
+        height: 48,
+        borderRadius: 16,
         backgroundColor: ACTIVE,
         alignItems: 'center',
         justifyContent: 'center',
-        marginTop: -36, // nổi lên trên thanh bar
+        marginTop: -6,
         borderWidth: 4,
         borderColor: '#fff',
         shadowColor: ACTIVE,

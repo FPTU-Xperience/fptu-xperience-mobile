@@ -10,7 +10,7 @@ type Props = {
   equipped: string;
   disabled?: boolean;
   onSelect: (frameId: string) => void;
-  onOpenRewards: () => void;
+  onOpenRewards?: () => void;
   avatarUrl: string | null;
   initials: string;
 };
@@ -36,9 +36,9 @@ export default function AvatarFramePicker({ inventory, equipped, disabled, onSel
           </Pressable>
         ))}
       </View>
-      <Pressable accessibilityRole="button" onPress={onOpenRewards} style={styles.banner}>
+      {onOpenRewards && <Pressable accessibilityRole="button" onPress={onOpenRewards} style={styles.banner}>
         <Text style={styles.bannerText}>Mở Kho quà CLB</Text>
-      </Pressable>
+      </Pressable>}
     </View>
   );
 }

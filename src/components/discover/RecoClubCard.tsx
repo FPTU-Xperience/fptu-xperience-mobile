@@ -16,7 +16,7 @@ type Props = {
 
 export default function RecoClubCard({ club, onPress }: Props) {
   return (
-    <Pressable style={styles.card} onPress={() => onPress(club)}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Khám phá ${club.name}`} style={styles.card} onPress={() => onPress(club)}>
       <View style={[styles.banner, { backgroundColor: club.bannerColor }]}>
         <PublicMedia kind="cover" uri={club.coverImageUrl}>
           <View style={styles.deco} />

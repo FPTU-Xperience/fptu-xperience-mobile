@@ -79,6 +79,7 @@ jobs:
           npx expo customize tsconfig.json
           npm run lint
           npx tsc --noEmit
+          node --experimental-strip-types --test tests/*.test.mjs tests/*.test.cjs
 
       # QUAN TRỌNG — dùng profile "debugApk" (non-dev-client, RELEASE variant).
       # - "development" (dev-client): JS KHÔNG nhúng, app kéo JS từ Metro

@@ -4,6 +4,9 @@ export type MenuIconKind = 'flag' | 'calendar' | 'trophy' | 'gift';
 
 export interface ProfileUser {
   name: string;
+  accountName?: string;
+  headline?: string;
+  interests?: string[];
   initials: string;
   statusLabel: string;
   major: string;
@@ -40,6 +43,9 @@ export interface Competency {
   evenness: number | null;
   factor: number | null;
   note: string;
+  realWorldScore?: number | null;
+  profileTitle?: string | null;
+  semester?: string | null;
 }
 
 export interface ProfileClub {
@@ -84,6 +90,7 @@ export interface ProfileFeed {
   competency: Competency;
   skills: string[];
   clubs: ProfileClub[];
+  clubsAvailable?: boolean;
   menu: ProfileMenuItem[];
   /**
    * Hồ sơ chuẩn gốc (GET /api/users/me/profile) — null khi source này lỗi.

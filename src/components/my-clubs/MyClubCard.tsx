@@ -4,9 +4,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { MyClub } from '@/types/myClubs';
 import PublicMedia from '@/components/common/PublicMedia';
+import CardPressTarget from '@/components/common/CardPressTarget';
 
 type Props = {
   club: MyClub;
+  onPressDetail: (club: MyClub) => void;
   onEnter: (club: MyClub) => void;
   onPressActivity: (activityId: string) => void;
   onShare: (club: MyClub) => void;
@@ -14,26 +16,27 @@ type Props = {
 
 const BANNER_HEIGHT = 132;
 
-export default function MyClubCard({ club, onEnter, onPressActivity, onShare }: Props) {
+export default function MyClubCard({ club, onPressDetail, onEnter, onPressActivity, onShare }: Props) {
   const activity = club.nextActivity;
 
   return (
     <View style={styles.card}>
-      <View style={[styles.banner, { backgroundColor: club.bannerColor }]}>
+      <CardPressTarget label={`Xem chi tiết ${club.name}`} onPress={() => onPressDetail(club)} />
+      <View pointerEvents="none" style={[styles.banner, { backgroundColor: club.bannerColor }]}>
         <View style={styles.deco} />
         <Text style={styles.hub}>{club.hubLabel}</Text>
         <Text style={styles.tagline}>{club.tagline}</Text>
       </View>
 
-      <View style={[styles.logo, { backgroundColor: club.logoBg }]}>
+      <View pointerEvents="none" style={[styles.logo, { backgroundColor: club.logoBg }]}>
         <PublicMedia kind="logo" uri={club.logoUrl}>
           <Text style={styles.logoSmall}>CLUBHUB</Text>
           <Text style={styles.logoCode}>{club.logoCode}</Text>
         </PublicMedia>
       </View>
 
-      <View style={styles.body}>
-        <View style={styles.identity}>
+      <View pointerEvents="box-none" style={styles.body}>
+        <View pointerEvents="none" style={styles.identity}>
           <View style={styles.role}>
             <Text style={styles.roleText}>{club.role}</Text>
           </View>
@@ -41,28 +44,34 @@ export default function MyClubCard({ club, onEnter, onPressActivity, onShare }: 
           <Text style={styles.subtitle}>{club.subtitle ?? 'Đơn tham gia đang cập nhật'}</Text>
         </View>
 
-        <View style={styles.divider} />
+        <View pointerEvents="none" style={styles.divider} />
 
-        <Pressable
-          style={styles.activityRow}
-          disabled={!activity}
-          onPress={() => activity && onPressActivity(activity.id)}>
-          <CalendarDays size={16} color="#9CA3AF" />
-          <View style={styles.activityBody}>
-            <Text style={styles.activityLabel}>HOẠT ĐỘNG SẮP TỚI</Text>
-            <Text style={styles.activityValue} numberOfLines={2}>
-              {activity ? `${activity.title} · ${activity.date}`
-                : club.nextActivityUnavailable ? 'Chưa tải được lịch hoạt động' : 'Chưa có hoạt động sắp tới'}
-            </Text>
-          </View>
-        </Pressable>
+        <View collapsable={false}>
+          <Pressable
+            style={styles.activityRow}
+            accessibilityRole="button"
+            accessibilityLabel={activity ? `Xem hoạt động ${activity.title}` : 'Chưa có hoạt động sắp tới'}
+            accessibilityState={{ disabled: !activity }}
+            tabIndex={activity ? 0 : -1}
+            disabled={!activity}
+            onPress={() => activity && onPressActivity(activity.id)}>
+            <CalendarDays size={16} color="#9CA3AF" />
+            <View style={styles.activityBody}>
+              <Text style={styles.activityLabel}>HOẠT ĐỘNG SẮP TỚI</Text>
+              <Text style={styles.activityValue} numberOfLines={2}>
+                {activity ? `${activity.title} · ${activity.date}`
+                  : club.nextActivityUnavailable ? 'Chưa tải được lịch hoạt động' : 'Chưa có hoạt động sắp tới'}
+              </Text>
+            </View>
+          </Pressable>
+        </View>
 
-        <View style={styles.actions}>
-          <Pressable style={styles.primary} onPress={() => onEnter(club)}>
+        <View pointerEvents="box-none" style={styles.actions}>
+          <Pressable accessibilityRole="button" style={styles.primary} onPress={() => onEnter(club)}>
             <Text style={styles.primaryText}>Vào không gian CLB</Text>
             <ArrowRight size={16} color="#fff" />
           </Pressable>
-          <Pressable style={styles.secondary} onPress={() => onShare(club)}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Chia sẻ ${club.name}`} style={styles.secondary} onPress={() => onShare(club)}>
             <ExternalLink size={18} color="#4B5563" />
           </Pressable>
         </View>

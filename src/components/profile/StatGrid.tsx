@@ -47,6 +47,8 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 18,
     backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#DFE7F0',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.06,
@@ -55,6 +57,6 @@ const styles = StyleSheet.create({
   },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { fontSize: 12, fontWeight: '700', color: '#374151' },
-  value: { fontSize: 30, fontWeight: '800', color: '#111827', marginTop: 8 },
+  value: { fontSize: 28, fontWeight: '800', color: '#243E57', marginTop: 8 },
   hint: { fontSize: 11, color: '#9CA3AF', marginTop: 2 },
 });

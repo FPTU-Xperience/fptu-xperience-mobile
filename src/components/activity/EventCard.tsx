@@ -11,6 +11,7 @@ import {
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import PublicMedia from '@/components/common/PublicMedia';
+import CardPressTarget from '@/components/common/CardPressTarget';
 import type { ActivityEvent, ActivityStatus, VenueKind } from '@/types/activity';
 
 const STATUS_LABEL: Record<ActivityStatus, string> = {
@@ -47,11 +48,13 @@ export default function EventCard({
   registrationLoading = false,
 }: Props) {
   const VenueIcon = VENUE_ICON[event.venue.kind];
+  const registrationDisabled = registrationLoading || (event.isRegistered ? !event.canCancelRegistration : !event.canRegister);
 
   return (
     <View style={styles.card}>
+      <CardPressTarget label={`${detailLabel} ${event.title}`} onPress={onPressDetail ? () => onPressDetail(event) : undefined} />
       {/* Banner */}
-      <View style={[styles.banner, { backgroundColor: event.bannerColor }]}>
+      <View pointerEvents="none" style={[styles.banner, { backgroundColor: event.bannerColor }]}>
         <PublicMedia kind="cover" uri={event.coverImageUrl}>
           <View style={styles.bannerDeco} />
         </PublicMedia>
@@ -75,7 +78,7 @@ export default function EventCard({
       </View>
 
       {/* Info */}
-      <View style={styles.info}>
+      <View pointerEvents="none" style={styles.info}>
         <View style={[styles.dateBox, { backgroundColor: event.dateBoxBg }]}>
           <Text style={[styles.day, { color: event.dateBoxColor }]}>{event.day}</Text>
           <Text style={[styles.month, { color: event.dateBoxColor }]}>{event.month}</Text>
@@ -104,32 +107,37 @@ export default function EventCard({
         </View>
       </View>
 
-      <View style={styles.divider} />
+      <View pointerEvents="none" style={styles.divider} />
 
       {/* Footer */}
-      <View style={styles.footer}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${detailLabel} ${event.title}`} style={styles.detail} onPress={() => onPressDetail?.(event)}>
+      <View pointerEvents="box-none" style={styles.footer}>
+        <View pointerEvents="none" style={styles.detail}>
           <Text style={styles.detailText}>{detailLabel}</Text>
           <ArrowUpRight size={14} color="#F97316" />
-        </Pressable>
+        </View>
         {onRegistration ? (
-          <Pressable
-            style={[
-              styles.registration,
-              event.isRegistered && styles.registrationCancel,
-              (registrationLoading || (!event.isRegistered && !event.canRegister)) && styles.registrationDisabled,
-            ]}
-            onPress={() => onRegistration(event)}
-            disabled={registrationLoading || (event.isRegistered ? !event.canCancelRegistration : !event.canRegister)}>
-            {registrationLoading ? <ActivityIndicator size="small" color="#fff" /> : null}
-            <Text style={styles.registrationText}>
-              {event.isRegistered
-                ? event.canCancelRegistration
-                  ? 'Hủy đăng ký'
-                  : 'Đã đăng ký'
-                : event.canRegister ? 'Tham gia ngay' : 'Chưa thể đăng ký'}
-            </Text>
-          </Pressable>
+          <View collapsable={false}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: registrationDisabled, busy: registrationLoading }}
+              tabIndex={registrationDisabled ? -1 : 0}
+              disabled={registrationDisabled}
+              style={[
+                styles.registration,
+                event.isRegistered && styles.registrationCancel,
+                registrationDisabled && styles.registrationDisabled,
+              ]}
+              onPress={() => { if (!registrationDisabled) onRegistration(event); }}>
+              {registrationLoading ? <ActivityIndicator size="small" color="#fff" /> : null}
+              <Text style={styles.registrationText}>
+                {event.isRegistered
+                  ? event.canCancelRegistration
+                    ? 'Hủy đăng ký'
+                    : 'Đã đăng ký'
+                  : event.canRegister ? 'Tham gia ngay' : 'Chưa thể đăng ký'}
+              </Text>
+            </Pressable>
+          </View>
         ) : null}
       </View>
     </View>

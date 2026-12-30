@@ -71,6 +71,7 @@ export default function MyClubsScreen() {
           <ActivityIndicator color="#F97316" style={styles.loader} />
         ) : view === 'clubs' ? <>
           {feed.clubs.slice((currentPage - 1) * 4, currentPage * 4).map((club) => <MyClubCard key={club.id} club={club}
+            onPressDetail={(entry) => openClub(entry.id)}
             onEnter={enterClub} onPressActivity={(id) => router.push({ pathname: '/event/[id]', params: { id } })}
             onShare={(entry) => void shareClubHub('club', entry.id, entry.name)
               .catch(() => showError('Chưa chia sẻ được CLB', 'Hãy thử lại.'))} />)}
