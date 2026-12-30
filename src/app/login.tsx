@@ -1,11 +1,10 @@
 // app/login.tsx
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ALLOWED_DOMAINS, CAMPUSES } from '@/constants/auth';
+import { ALLOWED_DOMAINS } from '@/constants/auth';
 import BrandHeader from '@/components/login/BrandHeader';
-import CampusList from '@/components/login/CampusList';
 import EmailLoginForm from '@/components/login/EmailLoginForm';
 import HelpNote from '@/components/login/HelpNote';
 import PromoCard from '@/components/login/PromoCard';
@@ -13,16 +12,15 @@ import SsoSection from '@/components/login/SsoSection';
 import { useAuth } from '@/providers/AuthProvider';
 
 export default function LoginScreen() {
-  const { signIn, signInWithEmail, sessionExpired, status } = useAuth();
+  const { signIn, signInWithEmail, sessionExpired } = useAuth();
   const [loading, setLoading] = useState(false);
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
 
-  const noToken = status === 'unauthenticated';
   // Google Sign-In đã được build vào APK chưa? (EXPO_PUBLIC_* inline lúc build).
   // Chỉ hiện notice "chưa có Google client ID" khi THẬT SỰ thiếu client ID — tránh
   // cảnh báo sai trong build đã nạp sẵn EXPO_PUBLIC_GOOGLE_CLIENT_ID (qua CI secret).
-  const hasGoogleClientId = Boolean(process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID?.trim());
+  const googleAvailable = Platform.OS !== 'web' && Boolean(process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID?.trim());
 
   const handleGoogle = async () => {
     if (loading) return;
@@ -64,20 +62,21 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}>
         <BrandHeader />
         <PromoCard />
-        {noToken && !hasGoogleClientId ? <DevTokenNotice /> : null}
+        {!googleAvailable && sessionExpired && <Text accessibilityRole="alert" style={styles.expired}>
+          Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.
+        </Text>}
         <EmailLoginForm
           onSubmit={handleEmail}
           loading={emailLoading}
           error={emailError}
           onClearError={() => setEmailError(null)}
         />
-        <SsoSection
+        {googleAvailable && <SsoSection
           domains={ALLOWED_DOMAINS}
           loading={loading}
           sessionExpired={sessionExpired}
           onPressGoogle={handleGoogle}
-        />
-        <CampusList campuses={CAMPUSES} />
+        />}
         <HelpNote />
 
         <Text style={styles.terms}>
@@ -100,7 +99,7 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#fff' },
-  content: { paddingHorizontal: 20, paddingBottom: 32 },
+  content: { paddingHorizontal: 20, paddingBottom: 32, alignSelf: 'center', maxWidth: 540, width: '100%' },
   terms: {
     fontSize: 11.5,
     lineHeight: 18,
@@ -112,23 +111,5 @@ const styles = StyleSheet.create({
   footer: { alignItems: 'center', marginTop: 20 },
   footerText: { fontSize: 11, color: '#9CA3AF' },
   footerBrand: { fontWeight: '800', color: '#6B7280' },
-  notice: { marginBottom: 16, padding: 12, borderRadius: 12, backgroundColor: '#FFF7ED' },
-  noticeText: { fontSize: 12, color: '#9A3412', lineHeight: 18 },
-  noticeTitle: { fontWeight: '800' },
-  noticeCode: { fontWeight: '700' },
+  expired: { padding: 12, backgroundColor: '#FFF1E6', color: '#9A3412', borderRadius: 12 },
 });
-
-function DevTokenNotice() {
-  return (
-    <View style={styles.notice}>
-      <Text style={styles.noticeText}>
-        <Text style={styles.noticeTitle}>Chưa có Google client ID. </Text>
-        Bạn có thể đăng nhập ngay bằng email/mật khẩu phía trên. Muốn dùng Google,
-        nạp <Text style={styles.noticeCode}>EXPO_PUBLIC_GOOGLE_CLIENT_ID</Text> (Web client
-        ID, cùng giá trị BE dùng) vào build — trong CI đặt secret{' '}
-        <Text style={styles.noticeCode}>CLUBHUB_GOOGLE_CLIENT_ID</Text> rồi build lại bằng
-        workflow Build Debug APK.
-      </Text>
-    </View>
-  );
-}

@@ -21,7 +21,7 @@ export default function ScreenHeader({ campus, eyebrow, title, subtitle, right }
       {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
 
       <View style={[styles.titleRow, !eyebrow && styles.titleRowGap]}>
-        <Text style={styles.title}>{title}</Text>
+        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
         {right}
       </View>
 
@@ -46,6 +46,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   titleRowGap: { marginTop: 6 },
-  title: { fontSize: 24, fontWeight: '800', color: '#111827', flex: 1 },
+  title: { fontSize: 24, fontWeight: '800', color: '#13233B', flex: 1 },
   subtitle: { fontSize: 13, color: '#6B7280', marginTop: 4 },
 });

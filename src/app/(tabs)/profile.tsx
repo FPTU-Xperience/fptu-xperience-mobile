@@ -188,12 +188,12 @@ export default function ProfileScreen() {
         />
       ) : null}
 
-      <RewardsSheet
-        visible={rewardsOpen}
+      {rewardsOpen && <RewardsSheet
+        visible
         onClose={() => setRewardsOpen(false)}
         inventory={inventory}
         onInventoryChanged={handleInventoryChanged}
-      />
+      />}
     </ScreenLayout>
   );
 }

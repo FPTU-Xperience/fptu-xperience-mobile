@@ -93,6 +93,8 @@ export interface ActivityDetail {
   timeSummary: string;
   startAt: DetailDateTime;
   endAt: DetailDateTime;
+  registrationOpensAt?: string | null;
+  registrationClosesAt?: string | null;
   location: string;
   organizer: string;
   about: string;

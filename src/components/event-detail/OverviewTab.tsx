@@ -6,26 +6,28 @@ import type { ActivityDetail } from '@/types/activityDetail';
 
 type Props = {
   detail: ActivityDetail;
-  onPressClub?: () => void;
 };
 
 function TimeBox({ label, time, date }: { label: string; time: string; date: string }) {
   return (
     <View style={styles.timeBox}>
       <Text style={styles.timeLabel}>{label}</Text>
-      <Text style={styles.time}>{time}</Text>
+      <Text style={styles.time}>{time.slice(0, 5)}</Text>
       <Text style={styles.date}>{date}</Text>
     </View>
   );
 }
 
-export default function OverviewTab({ detail, onPressClub }: Props) {
+export default function OverviewTab({ detail }: Props) {
   return (
     <>
       <Card>
         <Text style={styles.eyebrow}>VỀ HOẠT ĐỘNG</Text>
         <Text style={styles.heading}>Thông tin chi tiết</Text>
-        <Text style={styles.body}>{detail.about}</Text>
+        <Text style={styles.body}>{detail.about || 'Nội dung hoạt động đang được cập nhật.'}</Text>
+        {Boolean(detail.discoveryTags?.length) && <View style={styles.tags}>
+          {detail.discoveryTags?.filter(({ kind }) => kind !== 'club').map((tag) => <Text key={tag.id} style={styles.tag}>{tag.label}</Text>)}
+        </View>}
       </Card>
 
       <Card>
@@ -42,15 +44,37 @@ export default function OverviewTab({ detail, onPressClub }: Props) {
         <Text style={styles.fieldLabel}>Đơn vị tổ chức</Text>
         <Text style={styles.fieldValue}>{detail.organizer}</Text>
 
-        <Text style={styles.contactHeading}>Đầu mối liên hệ</Text>
-        <Text style={styles.body}>{detail.contactNote}</Text>
-
-        {/* <Pressable style={styles.outlineButton} onPress={onPressClub}>
-          <Text style={styles.outlineText}>Đến trang CLB</Text>
-        </Pressable> */}
+        {detail.contactNote ? <>
+          <Text style={styles.contactHeading}>Đầu mối liên hệ</Text>
+          <Text style={styles.body}>{detail.contactNote}</Text>
+        </> : null}
       </Card>
     </>
   );
+}
+
+export function ActivityTimeline({ detail }: Props) {
+  const milestones = [
+    registrationTime('Mở đăng ký', detail.registrationOpensAt),
+    registrationTime('Đóng đăng ký', detail.registrationClosesAt),
+    { label: 'Bắt đầu hoạt động', ...detail.startAt },
+    { label: 'Kết thúc hoạt động', ...detail.endAt },
+  ].filter((item) => item !== null);
+  return <Card>
+    <Text style={styles.heading}>Mốc thời gian hoạt động</Text>
+    <View style={styles.timeline}>{milestones.map((item) => <View style={styles.milestone} key={item.label}>
+      <TimeBox {...item} />
+    </View>)}</View>
+  </Card>;
+}
+
+function registrationTime(label: string, value?: string | null) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  const timeZone = 'Asia/Ho_Chi_Minh';
+  return { label, date: date.toLocaleDateString('vi-VN', { timeZone }),
+    time: date.toLocaleTimeString('vi-VN', { timeZone, hour: '2-digit', minute: '2-digit' }) };
 }
 
 const styles = StyleSheet.create({
@@ -75,6 +99,10 @@ const styles = StyleSheet.create({
   fieldValue: { fontSize: 14, fontWeight: '800', color: '#111827', marginTop: 3 },
 
   contactHeading: { fontSize: 13, fontWeight: '800', color: '#111827', marginTop: 18 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12, gap: 6 },
+  tag: { borderRadius: 8, paddingVertical: 5, paddingHorizontal: 8, backgroundColor: '#EEF3F8', color: '#334B61' },
+  timeline: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 12 },
+  milestone: { width: '48.5%' },
   outlineButton: {
     alignSelf: 'flex-start',
     marginTop: 12,

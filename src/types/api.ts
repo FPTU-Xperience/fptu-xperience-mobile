@@ -87,6 +87,7 @@ export interface ClubPublicLeader {
  * cho manager/SA — UI dùng shape này, các field private là optional.
  */
 export interface ClubDetail {
+  discoveryTags?: { id: string; label: string; kind: string }[];
   tagline?: string;
   rules?: string;
   membershipRequirements?: string;
@@ -219,6 +220,8 @@ export interface PillarWeight {
 
 /** Item trong GET /api/v2/activities/feed và GET /api/v2/activities/{id} */
 export interface StudentActivityItem {
+  registrationOpensAt?: string | null;
+  registrationClosesAt?: string | null;
   id: number;
   clubId: number;
   clubCode: string;

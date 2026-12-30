@@ -16,11 +16,14 @@ import ClubHubAction from '@/components/common/ClubHubAction';
 import InfiniteListFooter from '@/components/common/InfiniteListFooter';
 import ListScreenLayout from '@/components/common/ListScreenLayout';
 import ScreenHeader from '@/components/common/ScreenHeader';
+import SegmentedControl from '@/components/common/SegmentedControl';
 import SectionHeader from '@/components/common/SectionHeader';
 import EmptySchedule from '@/components/schedule/EmptySchedule';
 import ScheduleItem from '@/components/schedule/ScheduleItem';
 import ScheduleTabs from '@/components/schedule/ScheduleTabs';
+import MyContestSchedule from '@/components/schedule/MyContestSchedule';
 import { useInfiniteList } from '@/hooks/useInfiniteList';
+import { useAuth } from '@/providers/AuthProvider';
 import { getApiErrorMessage } from '@/services/apiClient';
 import { fetchSchedule } from '@/services/schedule';
 import type { ScheduleEvent, ScheduleFeed, ScheduleTabKey } from '@/types/schedule';
@@ -29,6 +32,8 @@ const PAGE_SIZE = 5;
 
 export default function ScheduleScreen() {
   const router = useRouter();
+  const { user } = useAuth();
+  const [view, setView] = useState<'events' | 'contests'>('events');
   // null = user CHƯA bấm tab → dùng tab mặc định (tính dẫn xuất dưới).
   // Một khi user chọn, giữ theo lựa chọn của user (không bị đè khi reload).
   const [tab, setTab] = useState<ScheduleTabKey | null>(null);
@@ -88,6 +93,9 @@ export default function ScheduleScreen() {
         // eyebrow="KHÔNG GIAN CỦA BẠN"
         title="Lịch trình của tôi"
       />
+      <SegmentedControl options={[{ key: 'events', label: 'Lịch hoạt động' }, { key: 'contests', label: 'Cuộc thi' }]}
+        selected={view} onSelect={setView} />
+      {view === 'events' && <>
       <View style={styles.studyScheduleAction}>
         <ClubHubAction label="Lịch học cá nhân" path="/study-schedule" />
       </View>
@@ -101,6 +109,7 @@ export default function ScheduleScreen() {
         selected={activeTab}
         onSelect={setTab}
       />
+      </>}
     </View>
   );
 
@@ -186,9 +195,10 @@ export default function ScheduleScreen() {
   );
 
   return (
-    <ListScreenLayout title="Lịch Trình">
+    <ListScreenLayout title="Lịch trình">
       {header}
-      {activeTab === 'upcoming' ? upcomingList : activeTab === 'live' ? liveList : attendedList}
+      {view === 'contests' && user ? <MyContestSchedule userId={String(user.id)} />
+        : activeTab === 'upcoming' ? upcomingList : activeTab === 'live' ? liveList : attendedList}
     </ListScreenLayout>
   );
 }

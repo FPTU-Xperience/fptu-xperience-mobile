@@ -77,7 +77,7 @@ export default function RewardsSheet({ visible, onClose, inventory, onInventoryC
 
   const balance = wallet.data?.balance ?? 0;
   const rewards = catalog.data?.items ?? [];
-  const canRedeem = catalog.data?.capabilities.canRedeem ?? false;
+  const canRedeem = catalog.data?.capabilities?.canRedeem ?? false;
 
   // State redeem đang chạy + biên lai mới (toast).
   const [redeeming, setRedeeming] = useState<string | null>(null);

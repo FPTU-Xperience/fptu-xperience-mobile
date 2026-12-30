@@ -11,6 +11,7 @@ export interface MyClubActivity {
 
 export interface MyClub {
   id: string;
+  code: string;
   name: string;
   role: string;
   subtitle: string | null;

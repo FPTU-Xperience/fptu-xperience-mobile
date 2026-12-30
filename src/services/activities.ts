@@ -75,7 +75,7 @@ function toActivityEvent(item: StudentActivityItem): ActivityEvent {
     isEligible: item.isEligible === true,
     club: item.clubName || item.clubCode || (item.clubId === 0 ? 'Công tác sinh viên' : 'CLB'),
     status,
-    // API không có category hữu ích → để 'hackathon' (không dùng để gate UI).
+    categoryLabel: item.discoveryTags?.find((tag) => tag.kind === 'category')?.label,
     category: 'hackathon',
     title: item.title,
     bannerLocation: item.location || '',
@@ -107,15 +107,19 @@ function toActivityEvent(item: StudentActivityItem): ActivityEvent {
  * @param limit số hoạt động mỗi trang (pageSize); bỏ trống = 10.
  */
 export async function fetchActivities(params: FetchActivitiesParams = {}): Promise<ActivityFeed> {
-  const { keyword = '', filter = 'all', scope = 'all', clubId, cursor = null, limit } = params;
-  const pageSize = scope === 'all' ? limit ?? 10 : Math.max(24, limit ?? 10);
+  const { keyword = '', filter = 'all', scope = 'all', clubId, cursor = null, limit, recruitmentOnly = false } = params;
+  const pageSize = scope === 'all' && !recruitmentOnly ? limit ?? 10 : Math.max(24, limit ?? 10);
+  const path = recruitmentOnly ? '/api/activities/recruitment-directory' : '/api/v2/activities/feed';
+  const search = keyword.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd');
   let page = cursor === null ? 1 : Number(cursor);
   let scopeVersion: string | undefined;
 
   // The feed already applies access rules. Skip empty filtered pages until a match or the end.
   for (;;) {
-    const query = toQuery({ clubId, search: keyword.trim() || null, status: statusForFilter(filter), page, pageSize });
-    const data = await apiFetch<StudentActivityPage>(`/api/v2/activities/feed${query}`);
+    const query = toQuery(recruitmentOnly ? { page, pageSize } : {
+      clubId, search: keyword.trim() || null, status: statusForFilter(filter), page, pageSize,
+    });
+    const data = await apiFetch<StudentActivityPage>(path + query);
     if (!Array.isArray(data.items) || data.page !== page || !Number.isInteger(data.totalPages)
       || data.totalPages < 0 || data.totalPages > 1000 || typeof data.scopeVersion !== 'string') {
       throw new Error('Danh sách hoạt động không hợp lệ.');
@@ -124,18 +128,25 @@ export async function fetchActivities(params: FetchActivitiesParams = {}): Promi
       throw new Error('Quyền xem hoạt động đã thay đổi. Hãy tải lại danh sách.');
     }
     scopeVersion = data.scopeVersion;
-    const matching = data.items.filter((item) => scope === 'all'
+    const scoped = data.items.filter((item) => scope === 'all'
       || (scope === 'campus' ? item.clubId === 0 || Boolean(item.organizerCampusCode?.trim())
         : item.clubId > 0 && (scope !== 'internal' || item.isInternal === true)));
+    const matching = recruitmentOnly ? scoped.filter((item) => {
+      const label = [item.title, item.location, item.clubName, item.clubCode].join(' ')
+        .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd');
+      return (!clubId || item.clubId === clubId)
+        && (!statusForFilter(filter) || item.status === statusForFilter(filter))
+        && label.includes(search);
+    }) : scoped;
     const nextCursor = page < data.totalPages ? page + 1 : null;
-    if (matching.length || nextCursor === null || scope === 'all') {
+    if (matching.length || nextCursor === null) {
       return {
         campus: CAMPUS_FALLBACK,
         semester: matching[0]?.semesterId ?? '',
         scope,
         events: matching.map(toActivityEvent),
         filters: FILTERS,
-        total: scope === 'all' ? data.totalItems : undefined,
+        total: scope === 'all' && (!recruitmentOnly || (!search && !clubId && filter === 'all')) ? data.totalItems : undefined,
         nextCursor,
       };
     }
@@ -146,8 +157,7 @@ export async function fetchActivities(params: FetchActivitiesParams = {}): Promi
 /**
  * GET /api/v2/activities/{id}
  *
- * Quyết định scope #2: tab "Phân công" và "Tuyển dụng" không có nguồn API cho
- * student → trả về mảng rỗng để UI hiện trạng thái "đang cập nhật", KHÔNG bịa data.
+ * Tuyển nhân sự và phân công được đọc riêng theo loại hoạt động.
  */
 export async function fetchActivityDetail(id: string): Promise<ActivityDetail | null> {
   const activityId = Number(id);
@@ -177,11 +187,12 @@ export async function fetchActivityDetail(id: string): Promise<ActivityDetail | 
     timeSummary: t.timeSummary,
     startAt: { time: t.startTime, date: t.startDate },
     endAt: { time: t.endTime, date: t.endDate },
+    registrationOpensAt: item.registrationOpensAt,
+    registrationClosesAt: item.registrationClosesAt,
     location: item.location || '',
-    organizer: item.clubName || item.clubCode || '',
+    organizer: item.clubName || item.clubCode || (item.clubId === 0 ? 'Công tác sinh viên' : ''),
     about: item.description || '',
     contactNote: '',
-    // Không có nguồn API cho student → để rỗng, UI hiện empty state.
     recruitment: {
       open: false,
       description: '',

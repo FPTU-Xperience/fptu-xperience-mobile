@@ -176,7 +176,7 @@ export default function ExploreScreen() {
         {/* Hoạt động dành cho bạn */}
         <DiscoverSectionTitle
           title="Hoạt động dành cho bạn"
-          subtitle="Khám phá hoạt động đang & sắp diễn ra"
+          subtitle="Hoạt động đang diễn ra và sắp tới"
           linkLabel="Tất cả"
           onPressLink={() => router.navigate('/activity')}
         />
@@ -202,7 +202,7 @@ export default function ExploreScreen() {
         <View onLayout={onClubsLayout} style={styles.clubAnchor}>
           <DiscoverSectionTitle
             title="Câu lạc bộ dành cho bạn"
-            subtitle="Khám phá những cộng đồng được tuyển chọn để bắt đầu hành trình."
+            subtitle="Gợi ý từ các câu lạc bộ ở cơ sở của bạn"
             meta={
               clubs.data
                 ? `${clubs.data.pagination.total} CLB gợi ý`

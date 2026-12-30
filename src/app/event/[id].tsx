@@ -12,11 +12,13 @@ import DetailSummary from '@/components/event-detail/DetailSummary';
 import DetailTabs from '@/components/event-detail/DetailTabs';
 import DetailTopBar from '@/components/event-detail/DetailTopBar';
 import ContestTab, { fetchContest } from '@/components/event-detail/ContestTab';
+import CampusStaffingPanel, { useCampusStaffing } from '@/components/event-detail/CampusStaffingPanel';
 import StaffingTab from '@/components/event-detail/StaffingTab';
-import OverviewTab from '@/components/event-detail/OverviewTab';
+import OverviewTab, { ActivityTimeline } from '@/components/event-detail/OverviewTab';
 import RewardsTab from '@/components/event-detail/RewardsTab';
 import { DocumentsTab, MediaTab } from '@/components/event-detail/ResourceTabs';
 import ErrorState from '@/components/common/ErrorState';
+import { buildGallery, DetailMediaViewer, MediaThumbnails } from '@/components/common/DetailMediaGallery';
 import { useApiState } from '@/hooks/useApiState';
 import { ApiError, apiFetch, getApiErrorMessage } from '@/services/apiClient';
 import {
@@ -38,7 +40,7 @@ const TABS: { key: DetailTabKey; label: string }[] = [
   { key: 'documents', label: 'Tài liệu' },
   { key: 'media', label: 'Media' },
   { key: 'assignments', label: 'Phân công' },
-  { key: 'recruitment', label: 'Tuyển dụng' },
+  { key: 'recruitment', label: 'Tuyển nhân sự' },
   { key: 'attendance', label: 'Điểm danh' },
 ];
 
@@ -47,9 +49,10 @@ export default function EventDetailScreen() {
   const { id, tab: linkedTab } = useLocalSearchParams<{ id: string; tab?: string }>();
   const activityId = String(id ?? '');
 
-  const [tab, setTab] = useState<DetailTabKey>(linkedTab === 'attendance' ? 'attendance' : 'overview');
+  const [tab, setTab] = useState<DetailTabKey>(() => readDetailTab(linkedTab));
   const [registering, setRegistering] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<number | null>(null);
 
   // Tài nguyên và điểm danh của người tham gia tải độc lập sau chi tiết.
   const [resourceError, setResourceError] = useState<string | null>(null);
@@ -73,14 +76,21 @@ export default function EventDetailScreen() {
   );
 
   const detail: ActivityDetail | null = data;
+  const images = detail ? buildGallery(
+    { url: detail.coverImageUrl ?? '', title: `Ảnh bìa ${detail.title}` },
+    detail.media.filter(({ kind }) => kind === 'image'),
+  ) : [];
+  const campusActivity = detail?.clubId === 0;
+  const campusStaffing = useCampusStaffing(campusActivity ? activityId : undefined);
   const contest = useApiState(() => detail ? fetchContest(detail.id) : Promise.resolve(null), [detail?.id]);
+  const noContestAttendance = contest.data?.enabled && contest.data.requiresAttendance === false;
   const registered = detail?.isRegistered === true;
   const [availability, setAvailability] = useState<{ activityId: string; sessions: OpenSession[]; operator?: boolean; error?: string }>();
   const operator = availability?.activityId === activityId && availability.operator === true;
   const sessions = availability?.activityId === activityId ? availability.sessions : [];
   const attendanceOpen = sessions.length > 0;
   useFocusEffect(useCallback(() => {
-    if (!detail) return;
+    if (!detail || noContestAttendance) return;
     let active = true;
     let pending = false;
     let deadline: ReturnType<typeof setTimeout>;
@@ -116,12 +126,13 @@ export default function EventDetailScreen() {
     void refresh();
     const timer = setInterval(refresh, 15000);
     return () => { active = false; clearInterval(timer); clearTimeout(deadline); };
-  }, [activityId, registered, detail]));
+  }, [activityId, registered, detail, noContestAttendance]));
   const tabs = TABS.filter(({ key }) =>
-    (key !== 'attendance' || registered || operator) &&
-    (detail?.clubId !== 0 || !['assignments', 'recruitment'].includes(key)),
+    (key !== 'attendance' || !noContestAttendance && (registered || operator)) &&
+    (!campusActivity || key !== 'assignments' || Boolean(campusStaffing.data?.duties.length) || tab === key) &&
+    (!campusActivity || key !== 'recruitment' || Boolean(campusStaffing.data?.positions.length) || tab === key),
   ).map((item) => ({ ...item, badge: item.key === 'attendance' && attendanceOpen ? 'Đang mở' : undefined }));
-  if (contest.data?.enabled) tabs.push({ key: 'contest', label: 'Bảng xếp hạng', badge: undefined });
+  if (contest.data?.enabled) tabs.push({ key: 'contest', label: 'Cuộc thi', badge: undefined });
   const currentTab = tabs.some((item) => item.key === tab) ? tab : 'overview';
 
   const goBack = () => {
@@ -224,34 +235,46 @@ export default function EventDetailScreen() {
               hubLabel={detail.hubLabel}
               color={detail.bannerColor}
               coverImageUrl={detail.coverImageUrl}
+              onOpenCover={() => setSelectedImage(0)}
             />
             <DetailSummary
               detail={detail}
-              register={registerState}
-              onRegister={handleRegister}
               onPressClub={handlePressClub}
             />
 
+            <ActivityTimeline detail={detail} />
             <DetailTabs tabs={tabs} selected={currentTab} onSelect={setTab} />
 
             {currentTab === 'overview' && <OverviewTab detail={detail} />}
             {currentTab === 'rewards' && <RewardsTab key={detail.id} activity={detail} contest={contest} />}
             {currentTab === 'overview' && contest.error && <ErrorState message="Không tải được thông tin bảng xếp hạng." onRetry={contest.retry} />}
             {currentTab === 'documents' && <DocumentsTab items={detail.documents} error={resourceError} />}
-            {currentTab === 'media' && <MediaTab items={detail.media} error={resourceError} />}
+            {currentTab === 'media' && <>
+              <MediaThumbnails images={images} onOpen={setSelectedImage} />
+              {(!images.length || resourceError || detail.media.some(({ kind }) => kind === 'video')) &&
+                <MediaTab items={detail.media.filter(({ kind }) => kind === 'video')} error={resourceError} />}
+            </>}
             {currentTab === 'contest' && contest.data?.enabled && <ContestTab contest={contest.data} />}
             {currentTab === 'attendance' && (
               <AssignmentTab key={detail.id} detail={detail} onReloadSession={reload} sessions={sessions}
                 loadError={availability?.activityId === activityId ? availability.error : undefined} />
             )}
-            {(currentTab === 'assignments' || currentTab === 'recruitment') && <StaffingTab key={`${detail.id}:${currentTab}`} activityId={detail.id} mode={currentTab} />}
+            {(currentTab === 'assignments' || currentTab === 'recruitment') && (campusActivity
+              ? <CampusStaffingPanel key={`${detail.id}:${currentTab}`} activityId={detail.id} mode={currentTab} staffing={campusStaffing} />
+              : <StaffingTab key={`${detail.id}:${currentTab}`} activityId={detail.id} mode={currentTab} />)}
           </ScrollView>
 
           <BottomActionBar register={registerState} onRegister={handleRegister} onCancel={requestCancelConfirmation} />
+          <DetailMediaViewer images={images} selected={selectedImage} onSelect={setSelectedImage} onClose={() => setSelectedImage(null)} />
         </>
       )}
     </View>
   );
+}
+
+function readDetailTab(value: string | undefined): DetailTabKey {
+  if (value === 'contest') return 'contest';
+  return TABS.find(({ key }) => key === value)?.key ?? 'overview';
 }
 
 const styles = StyleSheet.create({

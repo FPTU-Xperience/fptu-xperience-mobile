@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Card from '@/components/common/Card';
 import PublicMedia from '@/components/common/PublicMedia';
+import DotPagination from '@/components/common/DotPagination';
 import type { Application, ApplicationResult, ApplicationTabKey, MyClub } from '@/types/myClubs';
 
 const RESULT: Record<ApplicationResult, { label: string; bg: string; color: string }> = {
@@ -25,10 +26,12 @@ type Props = {
   applications: Application[];
   approvedClubs?: MyClub[];
   onFindClubs: () => void;
+  onOpenApplication: (clubId: string, result: ApplicationResult) => void;
 };
 
-export default function ApplicationsCard({ applications, approvedClubs = [], onFindClubs }: Props) {
+export default function ApplicationsCard({ applications, approvedClubs = [], onFindClubs, onOpenApplication }: Props) {
   const [tab, setTab] = useState<ApplicationTabKey>('pending');
+  const [page, setPage] = useState(1);
 
   const pendingCount = applications.filter((a) => a.tab === 'pending').length;
   const approvedApplications = applications.filter((a) => a.tab === 'approved');
@@ -37,11 +40,13 @@ export default function ApplicationsCard({ applications, approvedClubs = [], onF
   const approvedItems = [
     ...new Map(approvedClubs.map((club) => [club.id, club])).values(),
   ].map((club) => ({
-    id: `membership-${club.id}`, clubName: club.name, logoUrl: club.logoUrl, appliedAt: '', result: 'approved' as const,
+    id: `membership-${club.id}`, clubId: club.id, clubName: club.name, logoUrl: club.logoUrl, appliedAt: '', result: 'approved' as const,
   }));
   const displayItems = tab === 'approved'
     ? [...approvedItems, ...approvedApplications.filter((a) => !approvedClubIds.has(a.clubId))]
     : items;
+  const pageCount = Math.ceil(displayItems.length / 4);
+  const currentPage = Math.max(1, Math.min(page, pageCount));
 
   const tabs: { key: ApplicationTabKey; label: string }[] = [
     { key: 'pending', label: `Chờ duyệt (${pendingCount})` },
@@ -52,7 +57,6 @@ export default function ApplicationsCard({ applications, approvedClubs = [], onF
   return (
     <Card>
       <Text style={styles.title}>Đơn tham gia của tôi</Text>
-      <Text style={styles.sub}>Đơn đang chờ duyệt và kết quả duyệt trong 7 ngày gần đây.</Text>
 
       <View style={styles.tabs}>
         {tabs.map((t) => {
@@ -61,7 +65,8 @@ export default function ApplicationsCard({ applications, approvedClubs = [], onF
             <Pressable
               key={t.key}
               style={[styles.tab, active && styles.tabActive]}
-              onPress={() => setTab(t.key)}>
+              accessibilityRole="tab" accessibilityState={{ selected: active }}
+              onPress={() => { setTab(t.key); setPage(1); }}>
               <Text style={[styles.tabText, active && styles.tabTextActive]}>{t.label}</Text>
             </Pressable>
           );
@@ -75,7 +80,7 @@ export default function ApplicationsCard({ applications, approvedClubs = [], onF
           </View>
           <Text style={styles.emptyText}>
             {tab === 'pending'
-              ? 'Bạn không có đơn chờ duyệt hoặc kết quả duyệt trong 7 ngày gần đây'
+              ? 'Bạn không có đơn chờ duyệt'
               : 'Chưa có đơn nào trong mục này'}
           </Text>
           <Pressable style={styles.link} onPress={onFindClubs}>
@@ -85,10 +90,11 @@ export default function ApplicationsCard({ applications, approvedClubs = [], onF
         </View>
       ) : (
         <View style={styles.list}>
-          {displayItems.map((a) => {
+          {displayItems.slice((currentPage - 1) * 4, currentPage * 4).map((a) => {
             const r = RESULT[a.result];
             return (
-              <View key={a.id} style={styles.item}>
+              <Pressable key={a.id} style={styles.item} accessibilityRole="link"
+                accessibilityLabel={`${a.clubName} · ${r.label}`} onPress={() => onOpenApplication(a.clubId, a.result)}>
                 <View style={styles.avatar}>
                   <PublicMedia kind="logo" uri={a.logoUrl}>
                     <Text style={styles.avatarText}>{initials(a.clubName)}</Text>
@@ -101,11 +107,13 @@ export default function ApplicationsCard({ applications, approvedClubs = [], onF
                 <View style={[styles.badge, { backgroundColor: r.bg }]}>
                   <Text style={[styles.badgeText, { color: r.color }]}>{r.label}</Text>
                 </View>
-              </View>
+                <ArrowUpRight size={14} color="#B43813" />
+              </Pressable>
             );
           })}
         </View>
       )}
+      <DotPagination page={currentPage} count={pageCount} onChange={setPage} />
     </Card>
   );
 }

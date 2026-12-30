@@ -53,7 +53,7 @@ export default function ProfileJourney() {
       </View>
     </View>
     <Pressable accessibilityRole="button" onPress={() => router.push('/experience')} style={styles.button}>
-      <Plus size={17} color="#9A3412" /><Text style={styles.action}>Tạo trải nghiệm tự khai</Text>
+      <Plus size={17} color="#9A3412" /><Text style={styles.action}>Trải nghiệm cá nhân</Text>
     </Pressable>
     {years.map(({ year, chapters }) => <View key={year} style={styles.year}>
       <Text accessibilityRole="header" style={styles.yearLabel}>{year ? `Năm ${year}` : 'Chưa xác định năm'}</Text>

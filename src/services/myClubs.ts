@@ -66,6 +66,7 @@ export async function fetchMyClubs(campus = ''): Promise<MyClubsFeed> {
       const decor = decorFor(m.clubCode || m.clubName);
       clubs.push({
         id: String(m.clubId),
+        code: m.clubCode,
         name: m.clubName,
         role: m.role || 'Thành viên',
         subtitle: m.clubCategory || null,

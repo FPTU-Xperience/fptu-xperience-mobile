@@ -1,10 +1,13 @@
 // app/(tabs)/my-clubs.tsx
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text } from 'react-native';
 
 import ApplicationsCard from '@/components/my-clubs/ApplicationsCard';
 import FeaturedClubs from '@/components/my-clubs/FeaturedClubs';
+import MyClubCard from '@/components/my-clubs/MyClubCard';
+import DotPagination from '@/components/common/DotPagination';
+import SegmentedControl from '@/components/common/SegmentedControl';
 import JoinForm from '@/components/club-detail/JoinForm';
 import ErrorState from '@/components/common/ErrorState';
 import ClubHubAction from '@/components/common/ClubHubAction';
@@ -13,13 +16,16 @@ import ScreenLayout from '@/components/common/ScreenLayout';
 import { useApiState } from '@/hooks/useApiState';
 import { useAuth } from '@/providers/AuthProvider';
 import { fetchMyClubs } from '@/services/myClubs';
-import type { FeaturedClub } from '@/types/myClubs';
+import { openClubHub, shareClubHub } from '@/services/clubHubLinks';
+import type { FeaturedClub, MyClub } from '@/types/myClubs';
 
 export default function MyClubsScreen() {
   const router = useRouter();
   const { user } = useAuth();
 
   const [joinTarget, setJoinTarget] = useState<FeaturedClub | null>(null);
+  const [view, setView] = useState<'applications' | 'clubs'>('applications');
+  const [page, setPage] = useState(1);
 
   const {
     data: feed,
@@ -27,9 +33,15 @@ export default function MyClubsScreen() {
     error,
     hasError,
     retry,
-  } = useApiState(() => fetchMyClubs(user?.campus ?? ''), []);
+  } = useApiState(() => fetchMyClubs(user?.campus ?? ''), [user?.id, user?.campus]);
 
   const openClub = (id: string) => router.push({ pathname: '/club/[id]', params: { id } });
+  const enterClub = (club: MyClub) => {
+    if (club.code) openClubHub(`/my-clubs/${encodeURIComponent(club.code)}`);
+    else openClub(club.id);
+  };
+  const pageCount = Math.ceil((feed?.clubs.length ?? 0) / 4);
+  const currentPage = Math.max(1, Math.min(page, pageCount));
 
   /** Mở form gia nhập cho CLB đang tuyển (quyết định scope #1). */
   const handleJoin = (club: FeaturedClub) => {
@@ -42,22 +54,35 @@ export default function MyClubsScreen() {
 
   return (
     <ScreenLayout title="Đơn của tôi">
-      <Card>
+      <SegmentedControl options={[{ key: 'applications', label: 'Đơn của tôi' }, { key: 'clubs', label: 'CLB của tôi' }]}
+        selected={view} onSelect={setView} />
+      {view === 'applications' && <Card>
         <ClubHubAction label="Quản lý và rút đơn gia nhập" path="/my-clubs?section=applications" />
         <ClubHubAction label="Phản hồi đề cử Chủ nhiệm" path="/my-clubs?section=nominations" />
         <ClubHubAction label="Đăng ký thành lập CLB" path="/my-clubs?section=formation" />
-      </Card>
+      </Card>}
 
         {hasError && error ? (
           <ErrorState message={error} onRetry={retry} loading={loading} />
         ) : !feed ? (
           <ActivityIndicator color="#F97316" style={styles.loader} />
-        ) : (
+        ) : view === 'clubs' ? <>
+          {feed.clubs.slice((currentPage - 1) * 4, currentPage * 4).map((club) => <MyClubCard key={club.id} club={club}
+            onEnter={enterClub} onPressActivity={(id) => router.push({ pathname: '/event/[id]', params: { id } })}
+            onShare={(entry) => shareClubHub('club', entry.id, entry.name)} />)}
+          {feed.clubs.length === 0 && <Text style={styles.empty}>Bạn chưa tham gia CLB nào.</Text>}
+          <DotPagination page={currentPage} count={pageCount} onChange={setPage} />
+        </> : (
           <>
             <ApplicationsCard
               applications={feed.applications}
               approvedClubs={feed.clubs}
               onFindClubs={() => router.navigate('/allClubs')}
+              onOpenApplication={(id, result) => {
+                const club = result === 'approved' ? feed.clubs.find((row) => row.id === id) : undefined;
+                if (club) enterClub(club);
+                else openClub(id);
+              }}
             />
 
             <FeaturedClubs

@@ -3,7 +3,7 @@ import { CalendarDays, Clock, MapPin } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { ActivityStatus } from '@/types/activity';
-import type { ActivityDetail, RegisterState } from '@/types/activityDetail';
+import type { ActivityDetail } from '@/types/activityDetail';
 
 const STATUS: Record<ActivityStatus, { label: string; bg: string; color: string }> = {
   upcoming: { label: 'Sắp diễn ra', bg: '#DCFCE7', color: '#15803D' },
@@ -13,12 +13,10 @@ const STATUS: Record<ActivityStatus, { label: string; bg: string; color: string 
 
 type Props = {
   detail: ActivityDetail;
-  register: RegisterState;
-  onRegister: () => void;
   onPressClub?: () => void;
 };
 
-export default function DetailSummary({ detail, register, onRegister, onPressClub }: Props) {
+export default function DetailSummary({ detail, onPressClub }: Props) {
   const status = STATUS[detail.status];
 
   return (
@@ -36,12 +34,12 @@ export default function DetailSummary({ detail, register, onRegister, onPressClu
             <View style={[styles.badge, { backgroundColor: status.bg }]}>
               <Text style={[styles.badgeText, { color: status.color }]}>{status.label}</Text>
             </View>
-            <Pressable style={styles.clubButton} onPress={onPressClub}>
+            {detail.clubId > 0 && onPressClub && <Pressable accessibilityRole="link" style={styles.clubButton} onPress={onPressClub}>
               <Text style={styles.clubButtonText}>Đến trang CLB</Text>
-            </Pressable>
+            </Pressable>}
           </View>
           <Text style={styles.title}>{detail.title}</Text>
-          <Text style={styles.club}>{detail.clubName}</Text>
+          <Text style={styles.club}>{detail.organizer}</Text>
         </View>
       </View>
 
@@ -54,16 +52,6 @@ export default function DetailSummary({ detail, register, onRegister, onPressClu
         <Text style={styles.metaText}>{detail.location}</Text>
       </View>
 
-      {/* <Pressable
-        style={[styles.button, (register.disabled || register.registered) && styles.buttonOff]}
-        disabled={register.disabled || register.registered || register.loading}
-        onPress={onRegister}>
-        {register.loading ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text style={styles.buttonText}>{label}</Text>
-        )}
-      </Pressable> */}
     </View>
   );
 }
@@ -118,14 +106,4 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
   metaText: { fontSize: 13, color: '#374151', fontWeight: '500', flexShrink: 1 },
 
-  button: {
-    marginTop: 18,
-    height: 50,
-    borderRadius: 14,
-    backgroundColor: '#F97316',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonOff: { backgroundColor: '#FDBA74' },
-  buttonText: { color: '#fff', fontSize: 15, fontWeight: '800' },
 });

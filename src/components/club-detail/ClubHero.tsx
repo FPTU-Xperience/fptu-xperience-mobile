@@ -1,5 +1,5 @@
 // components/club-detail/ClubHero.tsx
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import PublicMedia from '@/components/common/PublicMedia';
 
@@ -9,9 +9,10 @@ type Props = {
   tagline: string;
   color: string;
   coverImageUrl: string | null;
+  onOpenCover?: () => void;
 };
 
-export default function ClubHero({ eyebrow, name, tagline, color, coverImageUrl }: Props) {
+export default function ClubHero({ eyebrow, name, tagline, color, coverImageUrl, onOpenCover }: Props) {
   return (
     <View style={[styles.banner, { backgroundColor: color }]}>
       <PublicMedia kind="cover" uri={coverImageUrl}>
@@ -20,6 +21,8 @@ export default function ClubHero({ eyebrow, name, tagline, color, coverImageUrl 
       <Text style={styles.eyebrow}>{eyebrow}</Text>
       <Text style={styles.name}>{name}</Text>
       <Text style={styles.tagline}>{tagline}</Text>
+      {coverImageUrl && onOpenCover && <Pressable accessibilityRole="button" accessibilityLabel="Xem ảnh bìa CLB"
+        onPress={onOpenCover} style={StyleSheet.absoluteFill} />}
     </View>
   );
 }

@@ -1,13 +1,13 @@
 // components/club-detail/ClubSummary.tsx
 import { CalendarDays, MapPin } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import PublicMedia from '@/components/common/PublicMedia';
 import type { ClubDetail } from '@/types/clubDetail';
 
-type Props = { club: ClubDetail };
+type Props = { club: ClubDetail; onOpenLogo?: () => void };
 
-export default function ClubSummary({ club }: Props) {
+export default function ClubSummary({ club, onOpenLogo }: Props) {
   return (
     <View style={styles.card}>
       <View style={styles.top}>
@@ -16,6 +16,8 @@ export default function ClubSummary({ club }: Props) {
             <Text style={styles.logoSmall}>CLUBHUB</Text>
             <Text style={styles.logoCode}>{club.logoCode}</Text>
           </PublicMedia>
+          {club.logoUrl && onOpenLogo && <Pressable accessibilityRole="button" accessibilityLabel="Xem logo CLB"
+            onPress={onOpenLogo} style={StyleSheet.absoluteFill} />}
         </View>
 
         <View style={styles.info}>

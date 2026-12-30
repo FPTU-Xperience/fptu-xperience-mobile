@@ -19,8 +19,6 @@ const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', default: 'seri
 export default function PromoCard({ image }: Props) {
   return (
     <View style={styles.card}>
-      <Text style={styles.eyebrow}>KHỞI ĐẦU TRẢI NGHIỆM</Text>
-
       <Text style={styles.title}>
         Make your time <Text style={styles.italic}>mean something.</Text>
       </Text>
@@ -36,18 +34,10 @@ export default function PromoCard({ image }: Props) {
           </>
         )}
 
-        <View style={styles.badgeLeft}>
-          <View style={styles.badgeDot} />
-          <Text style={styles.badgeText}>70+ Câu lạc bộ sinh viên</Text>
-        </View>
-        <View style={styles.badgeRight}>
-          <Text style={styles.badgeText}>Hola Season</Text>
-        </View>
       </View>
 
       <Text style={styles.desc}>
-        Không gian số kết nối hơn 70+ câu lạc bộ, sự kiện văn hoá - thể thao và hàng ngàn hoạt
-        động đặc quyền tại FPT University.
+        Khám phá câu lạc bộ, đăng ký hoạt động và theo dõi hành trình sinh viên tại FPTU TP.HCM.
       </Text>
     </View>
   );

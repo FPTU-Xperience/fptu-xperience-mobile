@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ErrorState from '@/components/common/ErrorState';
+import SegmentedControl from '@/components/common/SegmentedControl';
 import { useApiState } from '@/hooks/useApiState';
 import { useAuth } from '@/providers/AuthProvider';
 import { fetchNotificationInbox, markAllNotificationsRead, markNotificationRead, notificationTarget, openNotification, subscribeInbox } from '@/services/notifications';
@@ -27,6 +28,7 @@ export default function NotificationsScreen() {
   const pushLock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [savingPush, setSavingPush] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
   useEffect(() => subscribeInbox(retry), [retry]);
 
   const togglePush = async (enabled: boolean) => {
@@ -44,7 +46,7 @@ export default function NotificationsScreen() {
     }
   };
 
-  const notifications = data?.items ?? [];
+  const notifications = (data?.items ?? []).filter((row) => filter === 'all' || !row.isRead);
   const mark = async (id?: number) => {
     if (lock.current) return;
     lock.current = true;
@@ -73,7 +75,7 @@ export default function NotificationsScreen() {
             <ChevronLeft size={22} color="#374151" />
             <Text style={styles.backText}>Quay lại</Text>
           </Pressable>
-          <Text style={styles.title}>THÔNG BÁO</Text>
+          <Text accessibilityRole="header" style={styles.title}>Thông báo</Text>
           <View style={styles.headerSide} />
         </View>
       </SafeAreaView>
@@ -105,11 +107,13 @@ export default function NotificationsScreen() {
           {!!data?.unreadCount && <Pressable onPress={() => void mark()} disabled={busy || loading} accessibilityRole="button">
             <Text style={styles.action}>Đánh dấu tất cả đã đọc</Text>
           </Pressable>}
+          <SegmentedControl options={[{ key: 'all', label: 'Tất cả' }, { key: 'unread', label: 'Chưa đọc' }]}
+            selected={filter} onSelect={setFilter} />
 
           {notifications.length === 0 ? (
             <View style={styles.empty}>
               <Bell size={28} color="#9CA3AF" />
-              <Text style={styles.emptyTitle}>Bạn chưa có thông báo mới.</Text>
+              <Text style={styles.emptyTitle}>{filter === 'unread' ? 'Bạn đã đọc hết thông báo.' : 'Bạn chưa có thông báo.'}</Text>
             </View>
           ) : (
             notifications.map((notification) => (
@@ -155,9 +159,9 @@ const styles = StyleSheet.create({
   },
   back: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 2 },
   backText: { fontSize: 13, fontWeight: '600', color: '#374151' },
-  title: { fontSize: 12, fontWeight: '800', color: '#6B7280', letterSpacing: 1 },
+  title: { fontSize: 16, fontWeight: '800', color: '#13233B' },
   headerSide: { flex: 1 },
-  content: { padding: 16, gap: 12 },
+  content: { padding: 16, gap: 12, width: '100%', maxWidth: 760, alignSelf: 'center' },
   pushSetting: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1, borderColor: '#E4D8CE', borderRadius: 14, backgroundColor: '#FFF7EF' },
   pushCopy: { flex: 1, gap: 3 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
@@ -166,7 +170,7 @@ const styles = StyleSheet.create({
   loader: { marginTop: 40 },
   empty: { alignItems: 'center', gap: 8, paddingVertical: 48 },
   emptyTitle: { color: '#6B7280', fontSize: 14 },
-  card: { padding: 14, borderRadius: 16, backgroundColor: '#fff', gap: 8 },
+  card: { padding: 14, borderRadius: 16, backgroundColor: '#fff', gap: 8, borderWidth: 1, borderColor: '#DCE5EF' },
   unreadCard: { borderLeftWidth: 3, borderLeftColor: '#F97316' },
   cardHeading: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   cardTitle: { flex: 1, fontSize: 14, fontWeight: '800', color: '#111827' },

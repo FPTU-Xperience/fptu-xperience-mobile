@@ -14,6 +14,7 @@ export interface ActivityEvent {
   club: string;
   status: ActivityStatus;
   category: ActivityCategory;
+  categoryLabel?: string;
   title: string;
   /** Dòng địa điểm nhỏ ở banner, vd: "HAN - Sảnh Innovation & Tòa Gamma" */
   bannerLocation: string;
@@ -51,6 +52,7 @@ export interface ActivityFeed {
 }
 
 export interface FetchActivitiesParams {
+  recruitmentOnly?: boolean;
   clubId?: number;
   keyword?: string;
   filter?: FilterKey;

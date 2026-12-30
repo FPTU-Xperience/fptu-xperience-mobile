@@ -1,32 +1,27 @@
-import { Trophy } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
+import { ArrowUpRight, Trophy } from 'lucide-react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Card from '@/components/common/Card';
 import CardTitle from '@/components/common/CardTitle';
-import { apiFetch } from '@/services/apiClient';
+import { fetchContest, type ActivityContest } from '@/services/contests';
+import { publicImageUrl } from '@/services/publicMedia';
 
-export interface ActivityContest {
-  activityId: number;
-  enabled: boolean;
-  finalizedAt?: string | null;
-  awardedAt?: string | null;
-  attendancePoints?: number;
-  verifiedActionPoints?: number;
-  maxJudgePoints?: number;
-  standings?: { userId: number; displayName: string; rank: number; score: number }[];
-  prizes?: { fromRank: number; toRank: number; rewardId: string; label: string | null }[];
-}
-
-export function fetchContest(activityId: string) {
-  return apiFetch<ActivityContest>(`/api/activities/${encodeURIComponent(activityId)}/contest`);
-}
+export { fetchContest };
+export type { ActivityContest };
 
 export default function ContestTab({ contest }: { contest: ActivityContest }) {
+  const submissionUrl = contest.canSubmitEntry ? publicImageUrl(contest.submissionUrl) : null;
   return (
     <Card>
       <CardTitle icon={Trophy} title="Bảng xếp hạng" />
       <Text style={styles.meta}>{contest.awardedAt ? 'Đã chốt và xử lý trao thưởng' : contest.finalizedAt ? 'Đã chốt thứ hạng' : 'Kết quả tạm thời'}</Text>
-      <Text style={styles.meta}>Điểm danh +{contest.attendancePoints ?? 0} · Công việc đã xác minh +{contest.verifiedActionPoints ?? 0} · Điểm chấm tối đa {contest.maxJudgePoints ?? 0}</Text>
+      <Text style={styles.meta}>{contest.requiresAttendance === false ? 'Cuộc thi không yêu cầu điểm danh.' : 'Điểm danh xác nhận bạn tham gia cuộc thi.'}</Text>
+      <Text style={styles.meta}>Công việc đã xác minh +{contest.verifiedActionPoints ?? 0} · Điểm chấm tối đa {contest.maxJudgePoints ?? 0}
+        {contest.requiresAttendance !== false && (contest.attendancePoints ?? 0) > 0 ? ` · Điểm danh +${contest.attendancePoints}` : ''}</Text>
+      {submissionUrl && <Pressable accessibilityRole="link" style={styles.submit}
+        onPress={() => void Linking.openURL(submissionUrl).catch(() => Alert.alert('Không thể mở trang nộp bài'))}>
+        <Text style={styles.name}>Nộp bài thi</Text><ArrowUpRight size={17} color="#B43813" />
+      </Pressable>}
       {!contest.standings?.length && <Text style={styles.meta}>Chưa có kết quả xếp hạng.</Text>}
       {contest.standings?.map((row) => <View key={row.userId} style={styles.row}>
         <Text style={styles.rank}>{row.rank > 0 ? `#${row.rank}` : '—'}</Text>
@@ -46,4 +41,6 @@ const styles = StyleSheet.create({
   rank: { fontWeight: '800', color: '#C2410C' },
   name: { flex: 1, color: '#111827', fontWeight: '700' },
   score: { color: '#374151', fontWeight: '600' },
+  submit: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8,
+    backgroundColor: '#FFF3E9', borderRadius: 10, paddingHorizontal: 12 },
 });

@@ -4,6 +4,7 @@ import { Camera, Navigation, X, Zap, ZapOff } from 'lucide-react-native';
 import {
     ActivityIndicator,
     Linking,
+    Platform,
     Pressable,
     StyleSheet,
     Text,
@@ -35,7 +36,7 @@ export default function ScannerPanel({
     const [permission, requestPermission] = useCameraPermissions();
     const { width, height } = useWindowDimensions();
 
-    const panelWidth = width - 32;
+    const panelWidth = Math.min(728, width - 32);
     const panelHeight = Math.min(panelWidth * 1.45, height * 0.58);
     const frameSize = Math.min(panelWidth * 0.62, panelHeight * 0.55);
 
@@ -57,7 +58,7 @@ export default function ScannerPanel({
 
             {/* Thanh trên */}
             <View style={styles.header}>
-                <Pressable style={styles.roundButton} onPress={onClose} hitSlop={8}>
+                <Pressable style={styles.roundButton} onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Đóng trình quét">
                     <X size={18} color="#fff" />
                 </Pressable>
 
@@ -69,13 +70,13 @@ export default function ScannerPanel({
                     </View>
                 </View>
 
-                <Pressable
+                {Platform.OS !== 'web' ? <Pressable
                     style={[styles.roundButton, torch && styles.roundButtonOn]}
                     onPress={onToggleTorch}
                     hitSlop={8}
                     disabled={!granted}>
                     {torch ? <Zap size={18} color="#fff" /> : <ZapOff size={18} color="#fff" />}
-                </Pressable>
+                </Pressable> : <View style={styles.roundButton} />}
             </View>
 
             {/* Khu vực giữa */}

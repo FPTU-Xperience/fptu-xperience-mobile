@@ -58,6 +58,7 @@ export interface ProfileMenuItem {
 
 export interface Evidence {
   id: string;
+  sourceType?: string;
   legacy?: boolean;
   title: string;
   issuer: string;

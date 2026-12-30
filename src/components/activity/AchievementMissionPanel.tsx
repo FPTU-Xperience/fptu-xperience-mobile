@@ -3,13 +3,13 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from '
 import MissionCard from '@/components/activity/AchievementMissionCard';
 import SchoolQuestPanel from '@/components/activity/SchoolQuestPanel';
 import ErrorState from '@/components/common/ErrorState';
-import FilterChips from '@/components/common/FilterChips';
+import SegmentedControl from '@/components/common/SegmentedControl';
 import { useApiState } from '@/hooks/useApiState';
 import { achievementActivities, fetchAchievementMissions, fetchRegistrableMissionActivities, type MissionScope } from '@/services/quests';
 
 const filters: { key: MissionScope; label: string }[] = [
   { key: 'SCHOOL', label: 'Cấp trường' },
-  { key: 'CLUB', label: 'CLB của tôi' },
+  { key: 'CLUB', label: 'Cấp CLB' },
 ];
 
 function ClubMissionList() {
@@ -41,7 +41,7 @@ export default function AchievementMissionPanel({ questId, clearQuest }: { quest
   const [scope, setScope] = useState<MissionScope>('SCHOOL');
   const activeScope = questId ? 'SCHOOL' : scope;
   return <View style={styles.screen}>
-    <FilterChips filters={filters} selected={activeScope} onSelect={(value) => {
+    <SegmentedControl options={filters} selected={activeScope} onSelect={(value) => {
       setScope(value);
       if (questId) clearQuest();
     }} />

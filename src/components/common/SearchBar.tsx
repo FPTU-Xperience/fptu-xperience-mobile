@@ -1,5 +1,5 @@
 // components/common/SearchBar.tsx
-import { Search, SlidersHorizontal } from 'lucide-react-native';
+import { Search, SlidersHorizontal, X } from 'lucide-react-native';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 type Props = {
@@ -22,10 +22,13 @@ export default function SearchBar({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
+        accessibilityLabel="Tìm kiếm"
         placeholderTextColor="#9CA3AF"
         style={styles.input}
         numberOfLines={1}
       />
+      {!!value && <Pressable accessibilityRole="button" accessibilityLabel="Xóa từ khóa tìm kiếm"
+        style={styles.iconButton} onPress={() => onChangeText('')}><X size={18} color="#52657A" /></Pressable>}
       {onPressFilter && (
         <Pressable accessibilityRole="button" accessibilityLabel="Mở bộ lọc" onPress={onPressFilter} hitSlop={10}>
           <SlidersHorizontal size={18} color="#6B7280" />
@@ -49,5 +52,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
-  input: { flex: 1, fontSize: 14, color: '#111827', paddingVertical: 0 },
+  input: { flex: 1, minWidth: 0, fontSize: 14, color: '#13233B', paddingVertical: 0 },
+  iconButton: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
 });

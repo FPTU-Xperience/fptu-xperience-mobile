@@ -2,6 +2,7 @@ import { apiFetch, toQuery } from './apiClient';
 import { randomUUID } from 'expo-crypto';
 import { fetchActivities } from '@/services/activities';
 import type { ActivityEvent } from '@/types/activity';
+import type { RewardGrant } from '@/components/common/RewardPreview';
 
 export type MissionScope = 'SCHOOL' | 'CLUB';
 
@@ -18,13 +19,13 @@ export interface Mission {
   percent: number;
   needsMembership: boolean;
   awardedAt: string | null;
-  reward: { label: string; available: boolean };
+  reward: { label: string; available: boolean; grants?: RewardGrant[] };
   clubId: number;
   activities: { id: number; title: string }[];
 }
 
-export function fetchAchievementMissions(scope: MissionScope, page: number) {
-  return apiFetch<{ items: Mission[]; page: number; hasMore: boolean }>('/api/achievement-missions' + toQuery({ scope, page }));
+export function fetchAchievementMissions(scope: MissionScope, page: number, clubId?: number) {
+  return apiFetch<{ items: Mission[]; page: number; hasMore: boolean }>('/api/achievement-missions' + toQuery({ scope, page, clubId }));
 }
 
 export async function fetchRegistrableMissionActivities() {

@@ -1,6 +1,6 @@
 // components/common/ListScreenLayout.tsx
 import type { ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppTopBar from './AppTopBar';
@@ -17,11 +17,12 @@ export default function ListScreenLayout({ title, children }: Props) {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <AppTopBar title={title} />
-      {children}
+      <View style={styles.content}>{children}</View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F9FAFB' },
+  safe: { flex: 1, backgroundColor: '#F6F8FA' },
+  content: { flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' },
 });

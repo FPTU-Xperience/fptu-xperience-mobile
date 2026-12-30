@@ -33,6 +33,7 @@ const VENUE_ICON: Record<VenueKind, LucideIcon> = {
 
 type Props = {
   event: ActivityEvent;
+  detailLabel?: string;
   onPressDetail?: (event: ActivityEvent) => void;
   onRegistration?: (event: ActivityEvent) => void;
   registrationLoading?: boolean;
@@ -40,6 +41,7 @@ type Props = {
 
 export default function EventCard({
   event,
+  detailLabel = 'Xem chi tiết',
   onPressDetail,
   onRegistration,
   registrationLoading = false,
@@ -83,9 +85,10 @@ export default function EventCard({
           <Text style={styles.organizer} numberOfLines={1}>
             {event.organizer}
           </Text>
-          <Text style={styles.name} numberOfLines={1}>
+          <Text style={styles.name} numberOfLines={2}>
             {event.name}
           </Text>
+          {event.categoryLabel ? <Text style={styles.category}>{event.categoryLabel}</Text> : null}
           <View style={styles.metaRow}>
             <View style={styles.meta}>
               <Clock size={12} color="#F97316" />
@@ -105,8 +108,8 @@ export default function EventCard({
 
       {/* Footer */}
       <View style={styles.footer}>
-        <Pressable style={styles.detail} onPress={() => onPressDetail?.(event)}>
-          <Text style={styles.detailText}>Xem chi tiết</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${detailLabel} ${event.title}`} style={styles.detail} onPress={() => onPressDetail?.(event)}>
+          <Text style={styles.detailText}>{detailLabel}</Text>
           <ArrowUpRight size={14} color="#F97316" />
         </Pressable>
         {onRegistration ? (
@@ -134,6 +137,8 @@ export default function EventCard({
 }
 
 const styles = StyleSheet.create({
+  category: { alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 3, marginTop: 5, borderRadius: 7,
+    backgroundColor: '#EEF3F8', fontSize: 11, color: '#465B74', fontWeight: '600' },
   card: {
     borderRadius: 20,
     overflow: 'hidden',

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
-import { CalendarDays } from 'lucide-react-native';
+import { CalendarDays, Gift } from 'lucide-react-native';
 import { useApiState } from '@/hooks/useApiState';
 import { ApiError, getApiErrorMessage } from '@/services/apiClient';
 import { useInfiniteList } from '@/hooks/useInfiniteList';
@@ -10,6 +10,8 @@ import MissionActivityLinks from '@/components/activity/MissionActivityLinks';
 import { achievementActivities, actOnSchoolQuest, fetchAchievementMissions, fetchRegistrableMissionActivities,
   fetchSchoolQuests, linkedMissionActivities, type Mission, type SchoolQuest, type QuestParticipation } from '@/services/quests';
 import ErrorState from '@/components/common/ErrorState';
+import RewardPreview from '@/components/common/RewardPreview';
+import { fetchQuestRewards } from '@/services/campusRewards';
 
 const labels: Record<string, string> = { JOINED: 'Đang tham gia', READY_TO_COMPLETE: 'Có thể nhận', COMPLETED: 'Đã hoàn thành',
   REQUIRES_REVALIDATION: 'Cần xác minh lại', UNAVAILABLE: 'Chưa tải được tiến độ xác minh' };
@@ -18,6 +20,7 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeZ
 export default function SchoolQuestPanel({ questId, onClear }: { questId?: string; onClear: () => void }) {
   const { data, loading, error, retry } = useApiState(fetchSchoolQuests);
   const activityFeed = useApiState(fetchRegistrableMissionActivities);
+  const rewards = useApiState(fetchQuestRewards);
   const quests = (data?.catalog ?? []).filter((quest) => !questId || quest.id === questId)
     .map((quest) => ({ ...quest, activities: linkedMissionActivities(quest.eligibleActivityIds, activityFeed.data) }))
     .filter((quest) => questId || quest.activities.length);
@@ -50,7 +53,7 @@ export default function SchoolQuestPanel({ questId, onClear }: { questId?: strin
     lock.current = true; setBusy(quest.id);
     const fingerprint = `${quest.id}:${participation?.version || 'join'}`;
     if (pending.current?.fingerprint !== fingerprint) pending.current = { fingerprint, key: randomUUID() };
-    try { await actOnSchoolQuest(quest, participation, pending.current.key); pending.current = null; retry(); }
+    try { await actOnSchoolQuest(quest, participation, pending.current.key); pending.current = null; retry(); rewards.retry(); }
     catch (issue) { Alert.alert('Chưa thể thực hiện', getApiErrorMessage(issue)); retry(); }
     finally { lock.current = false; setBusy(null); }
   };
@@ -85,6 +88,17 @@ export default function SchoolQuestPanel({ questId, onClear }: { questId?: strin
           </View>
           <Text accessibilityRole="header" style={styles.title}>{quest.title}</Text>
           {!!quest.description && <Text style={styles.secondary}>{quest.description}</Text>}
+          <View style={styles.rewardPanel}>
+            <View style={styles.date}><Gift size={16} color="#B43813" /><Text style={styles.rewardLabel}>Phần thưởng</Text></View>
+            {rewards.loading ? <ActivityIndicator color="#B43813" /> : rewards.error
+              ? <Pressable onPress={rewards.retry} accessibilityRole="button"><Text style={styles.link}>Thử tải lại phần thưởng</Text></Pressable>
+              : (rewards.data?.get(quest.id.toLowerCase()) ?? []).map((reward) => <View key={reward.id}>
+                <Text style={styles.rewardLabel}>{reward.label}</Text>
+                <RewardPreview label={reward.label} grants={reward.grants} />
+                {reward.owned && <Text style={styles.secondary}>Đã nhận</Text>}
+              </View>)}
+            {rewards.data && !(rewards.data.get(quest.id.toLowerCase())?.length) && <Text style={styles.secondary}>Chưa công bố phần thưởng.</Text>}
+          </View>
           <MissionActivityLinks activities={quest.activities} />
           {actionable ? <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void act(quest, participation)} style={[styles.button, !!busy && styles.disabled]}>
             <Text style={styles.buttonText}>{busy === quest.id ? 'Đang xử lý…' : participation ? 'Xác nhận hoàn thành' : 'Tham gia nhiệm vụ'}</Text>
@@ -109,6 +123,8 @@ const badgeStyles = StyleSheet.create({
 }) as Record<string, import('react-native').TextStyle>;
 
 const styles = StyleSheet.create({
+  rewardPanel: { padding: 12, gap: 7, backgroundColor: '#FFF3E9', borderRadius: 12 },
+  rewardLabel: { fontWeight: '800', color: '#13233B' },
   scroll: { flex: 1 },
   page: { padding: 16, paddingTop: 6, paddingBottom: 24, gap: 12, width: '100%', maxWidth: 760, alignSelf: 'center' },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },

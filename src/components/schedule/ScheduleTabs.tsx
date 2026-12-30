@@ -17,6 +17,8 @@ export default function ScheduleTabs<T extends string>({ tabs, selected, onSelec
         return (
           <Pressable
             key={t.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
             onPress={() => onSelect(t.key)}
             style={[styles.tab, active && styles.tabActive]}>
             <Text style={[styles.label, active && styles.labelActive]}>{t.label}</Text>
@@ -35,24 +37,22 @@ export default function ScheduleTabs<T extends string>({ tabs, selected, onSelec
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    gap: 24,
+    gap: 4,
     marginHorizontal: 16,
     marginTop: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    flexWrap: 'wrap',
   },
   tab: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingBottom: 10,
-    marginBottom: -1,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
+    minHeight: 44,
+    paddingHorizontal: 8,
+    borderRadius: 12,
   },
-  tabActive: { borderBottomColor: '#F97316' },
-  label: { fontSize: 15, fontWeight: '700', color: '#6B7280' },
-  labelActive: { color: '#111827' },
+  tabActive: { backgroundColor: '#FFF0E5' },
+  label: { fontSize: 13, fontWeight: '700', color: '#52657A' },
+  labelActive: { color: '#B43813' },
   badge: {
     minWidth: 22,
     height: 22,

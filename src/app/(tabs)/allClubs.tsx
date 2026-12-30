@@ -89,7 +89,7 @@ export default function AllClubsScreen() {
       <SearchBar
         value={keyword}
         onChangeText={setKeyword}
-        placeholder="Tìm kiếm câu lạc bộ theo tên, lĩnh vực..."
+        placeholder="Tên câu lạc bộ, mã hoặc lĩnh vực…"
       />
       {meta && <FilterChips filters={meta.filters} selected={filter} onSelect={setFilter} />}
 
@@ -101,11 +101,13 @@ export default function AllClubsScreen() {
           </Text>
         </View>
         <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: recruitingOnly }}
           onPress={() => setRecruitingOnly((v) => !v)}
           style={[styles.toggle, recruitingOnly && styles.toggleActive]}>
           <UserPlus size={13} color={recruitingOnly ? '#C2410C' : '#6B7280'} />
           <Text style={[styles.toggleText, recruitingOnly && styles.toggleTextActive]}>
-            Đang tuyển
+            Đang tuyển thành viên
           </Text>
         </Pressable>
       </View>
