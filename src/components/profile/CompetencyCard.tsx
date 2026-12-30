@@ -1,83 +1,111 @@
-// components/profile/CompetencyCard.tsx
-import { Target } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
-
-import Card from '@/components/common/Card';
-import CardTitle from '@/components/common/CardTitle';
-import type { Competency } from '@/types/profile';
-
-import RadarChart from './RadarChart';
-
-type Props = { data: Competency };
-
-function Metric({ label, value }: { label: string; value: string }) {
+import { StyleSheet, Text, View } from "react-native";
+import type { Competency } from "@/types/profile";
+import RadarChart from "./RadarChart";
+import { ProfilePanel, profileStyles as p } from "./ProfileControls";
+const format = (value: number | null) =>
+  value === null
+    ? "—"
+    : value.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+export default function CompetencyCard({ data }: { data: Competency }) {
   return (
-    <View style={styles.metric}>
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={styles.metricValue}>{value}</Text>
-    </View>
+    <>
+      <ProfilePanel
+        title="Bản đồ trải nghiệm"
+        subtitle={
+          data.semester
+            ? `Radar chính thức · học kỳ ${data.semester}`
+            : data.quote
+        }
+      >
+        {data.axes.length ? (
+          <RadarChart axes={data.axes} realWorldScore={data.realWorldScore} />
+        ) : (
+          <Text style={p.body}>{data.note}</Text>
+        )}
+        <View style={s.metrics}>
+          {[
+            ["Độ sâu", `${format(data.depth)}/100`],
+            [
+              "Độ đều",
+              data.evenness === null ? "—" : `${format(data.evenness * 100)}%`,
+            ],
+            ["Hệ số thực tế", `×${format(data.factor)}`],
+          ].map(([label, value]) => (
+            <View key={label} style={s.metric}>
+              <Text style={s.label}>{label}</Text>
+              <Text style={s.value}>{value}</Text>
+            </View>
+          ))}
+        </View>
+        <Text style={s.note}>
+          ERI = Độ sâu × (0,5 + 0,5 × Độ đều) × Hệ số thực tế. Trải nghiệm thực
+          tế nằm ngoài sáu trục radar.
+        </Text>
+      </ProfilePanel>
+      {!!data.axes.length && (
+        <ProfilePanel
+          title="Định vị danh hiệu"
+          subtitle="Danh hiệu được xác định từ sáu trụ cột chính."
+        >
+          {data.profileTitle && (
+            <Text style={s.title}>{data.profileTitle}</Text>
+          )}
+          {[
+            ...data.axes,
+            { label: "Thực tế (+1)", value: data.realWorldScore ?? null },
+          ].map((axis) => (
+            <View key={axis.label} style={s.barRow}>
+              <View style={s.barHeading}>
+                <Text style={s.label}>{axis.label}</Text>
+                <Text style={s.barValue}>{format(axis.value)}/100</Text>
+              </View>
+              <View
+                accessibilityRole="progressbar"
+                accessibilityLabel={axis.label}
+                accessibilityValue={
+                  axis.value === null
+                    ? undefined
+                    : { min: 0, max: 100, now: axis.value }
+                }
+                style={s.track}
+              >
+                <View
+                  style={[
+                    s.fill,
+                    {
+                      width: `${Math.max(0, Math.min(100, axis.value ?? 0))}%`,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+          ))}
+        </ProfilePanel>
+      )}
+    </>
   );
 }
-
-export default function CompetencyCard({ data }: Props) {
-  return (
-    <Card>
-      <CardTitle
-        icon={Target}
-        title="Bản đồ đa chiều năng lực"
-      />
-
-      {/* <Text style={styles.quote}>“{data.quote}”</Text> */}
-
-      {data.axes.length > 0 && <RadarChart axes={data.axes} />}
-
-      <View style={styles.metrics}>
-        <Metric label="Độ sâu" value={data.depth === null ? '—' : `${data.depth.toLocaleString('vi-VN')} / 100`} />
-        <View style={styles.divider} />
-        <Metric label="Độ đều" value={data.evenness === null ? '—' : `${(data.evenness * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`} />
-        <View style={styles.divider} />
-        <Metric label="Hệ số thực" value={data.factor === null ? '—' : `×${data.factor.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}`} />
-      </View>
-
-      <Text style={styles.note}>{data.note}</Text>
-    </Card>
-  );
-}
-
-const styles = StyleSheet.create({
-  live: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    backgroundColor: '#FFE9D6',
+const s = StyleSheet.create({
+  metrics: { flexDirection: "row", gap: 8 },
+  metric: {
+    flex: 1,
+    borderRadius: 12,
+    padding: 10,
+    backgroundColor: "#F3F7FA",
+    gap: 6,
   },
-  liveText: { fontSize: 10, fontWeight: '700', color: '#C2410C' },
-  quote: {
-    marginTop: 12,
-    textAlign: 'center',
-    fontSize: 15,
-    fontStyle: 'italic',
-    fontWeight: '600',
-    color: '#374151',
-    lineHeight: 21,
+  label: { fontSize: 11, color: "#60758A" },
+  value: { fontSize: 15, fontWeight: "800", color: "#2D4660" },
+  note: { fontSize: 11, lineHeight: 18, color: "#6D7F90" },
+  title: { fontSize: 17, fontWeight: "800", color: "#B8511A" },
+  barRow: { gap: 7 },
+  barHeading: { flexDirection: "row", justifyContent: "space-between" },
+  barValue: { fontSize: 12, fontWeight: "700", color: "#4B657E" },
+  track: {
+    height: 7,
+    backgroundColor: "#E9EEF3",
+    borderRadius: 6,
+    overflow: "hidden",
   },
-  metrics: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: '#F3F4F8',
-  },
-  metric: { flex: 1, alignItems: 'center' },
-  metricLabel: { fontSize: 10.5, color: '#6B7280', fontWeight: '600' },
-  metricValue: { fontSize: 14, fontWeight: '800', color: '#111827', marginTop: 3 },
-  divider: { width: 1, height: 28, backgroundColor: '#E5E7EB' },
-  note: {
-    marginTop: 12,
-    fontSize: 11.5,
-    lineHeight: 17,
-    color: '#6B7280',
-    textAlign: 'center',
-  },
+  fill: { height: 7, backgroundColor: "#EA8B4B", borderRadius: 6 },
 });

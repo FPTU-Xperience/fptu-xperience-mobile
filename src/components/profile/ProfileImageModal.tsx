@@ -154,7 +154,7 @@ export default function ProfileImageModal({
       setError('Bạn cần cấp quyền camera để chụp ảnh.');
       return;
     }
-    const result = await launchCameraAsync({ base64: true });
+    const result = await launchCameraAsync({ base64: true, allowsEditing: true, aspect: kind === 'avatar' ? [1, 1] : [4, 1], quality: .9 });
     if (result.canceled || !result.assets?.length) return;
     await prepare(result.assets[0]);
   };
@@ -166,7 +166,7 @@ export default function ProfileImageModal({
       setError('Bạn cần cấp quyền thư viện ảnh để chọn ảnh.');
       return;
     }
-    const result = await launchImageLibraryAsync({ base64: true });
+    const result = await launchImageLibraryAsync({ base64: true, mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'avatar' ? [1, 1] : [4, 1], quality: .9 });
     if (result.canceled || !result.assets?.length) return;
     await prepare(result.assets[0]);
   };
@@ -215,7 +215,7 @@ export default function ProfileImageModal({
         <View style={styles.sheet}>
           <View style={styles.header}>
             <Text style={styles.title}>{title}</Text>
-            <Pressable style={styles.close} onPress={close} hitSlop={8} disabled={busy}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Đóng tải ảnh" style={styles.close} onPress={close} hitSlop={8} disabled={busy}>
               <X size={18} color="#6B7280" />
             </Pressable>
           </View>
@@ -281,6 +281,7 @@ export default function ProfileImageModal({
               {/* Chọn ảnh */}
               <View style={styles.pickers}>
                 <Pressable
+                  accessibilityRole="button"
                   style={[styles.pickBtn, busy && styles.pickBtnDisabled]}
                   onPress={() => void pickCamera().catch((issue) => setError(getApiErrorMessage(issue)))}
                   disabled={busy}>
@@ -288,6 +289,7 @@ export default function ProfileImageModal({
                   <Text style={styles.pickText}>Chụp ảnh</Text>
                 </Pressable>
                 <Pressable
+                  accessibilityRole="button"
                   style={[styles.pickBtn, busy && styles.pickBtnDisabled]}
                   onPress={() => void pickLibrary().catch((issue) => setError(getApiErrorMessage(issue)))}
                   disabled={busy}>
@@ -300,6 +302,7 @@ export default function ProfileImageModal({
 
               {/* Lưu (3 bước hiện progress theo stage) */}
               <Pressable
+                accessibilityRole="button"
                 style={[styles.save, (!asset || busy) && styles.saveDisabled]}
                 onPress={save}
                 disabled={!asset || busy}>

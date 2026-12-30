@@ -209,14 +209,18 @@ function authoritativeRadar(radar: StudentRadar | null, userId: number) {
   if (!radar?.isAuthoritative || radar.studentId !== userId) return null;
   const valid = (value: number, min: number, max: number) =>
     Number.isFinite(value) && value >= min && value <= max;
-  return valid(radar.d, 0, 100) && valid(radar.j, 0, 1) &&
+  const axesValid = Object.keys(PILLAR_LABEL).every(pillar => {
+    const row = radar.radarAxes?.find(item => item.pillar === pillar);
+    return row && valid(row.saturatedScore, 0, 100);
+  });
+  return axesValid && valid(radar.d, 0, 100) && valid(radar.j, 0, 1) &&
     valid(radar.m, 1, 1.3) && valid(radar.eri, 0, 130) ? radar : null;
 }
 
 function deriveCompetency(radar: StudentRadar | null): Competency {
-  const axes = (radar?.radarAxes ?? []).map((p: PillarRadarItem) => ({
-    label: PILLAR_LABEL[p.pillar] ?? p.pillar,
-    value: Math.round(p.saturatedScore),
+  const axes = (radar ? Object.keys(PILLAR_LABEL).map(pillar => radar.radarAxes.find(row => row.pillar === pillar)!) : []).map((p: PillarRadarItem) => ({
+    label: PILLAR_LABEL[p.pillar].replace(/^\d\. /, ''),
+    value: p.saturatedScore,
   }));
   return {
     quote: 'Hành trình của bạn không chỉ được đo bằng điểm số',
@@ -225,6 +229,9 @@ function deriveCompetency(radar: StudentRadar | null): Competency {
     evenness: radar?.j ?? null,
     factor: radar?.m ?? null,
     note: radar ? 'Chỉ số ERI được tính từ các trải nghiệm đã xác minh.' : 'Chưa tải được chỉ số đã xác minh. Hãy tải lại hồ sơ để thử lại.',
+    realWorldScore: radar?.plusOne?.saturatedScore ?? null,
+    profileTitle: radar?.profileTitle?.replace(/Thế mạnh (\w+)/, (match, pillar: string) => PILLAR_LABEL[pillar] ? `Thế mạnh ${PILLAR_LABEL[pillar].replace(/^\d\. /, '')}` : match) ?? null,
+    semester: radar?.semesterCode ?? null,
   };
 }
 
@@ -363,7 +370,7 @@ export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
     apiFetch<UserSummary>('/api/users/me'),
     fetchSelfProfile(),
     apiFetch<ExperienceSummary>('/api/users/me/experience-summary').catch(() => null),
-    apiFetch<StudentRadar>('/api/v1/declarations/me/radar').catch(() => null),
+    apiFetch<StudentRadar>('/api/v1/declarations/me/radar?scope=PERIOD').catch(() => null),
     fetchApprovedClubs().catch(() => null),
   ]);
 
@@ -372,6 +379,9 @@ export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
   const campus = campusInfo(me.campusCode);
   const user: ProfileUser = {
     name: displayName,
+    accountName: me.fullName || me.username,
+    headline: selfProfile?.profile.headline ?? '',
+    interests: selfProfile?.profile.interests ?? [],
     initials: initialsOf(displayName),
     statusLabel: radar?.profileTitle ?? UNKNOWN,
     major: selfProfile?.academic.major ?? UNKNOWN,
@@ -390,14 +400,14 @@ export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
       id: 'eri',
       label: 'Chỉ số ERI',
       value: radar ? formatDecimal(radar.eri) : '—',
-      hint: radar?.profileTitle ?? UNKNOWN,
+      hint: deriveCompetency(radar).profileTitle ?? UNKNOWN,
       iconKind: 'zap',
     },
     {
       id: 'xp',
       label: 'Xperience Point',
       value: summary ? String(summary.rawExperiencePoints) : '—',
-      hint: 'Điểm tích lũy trọn',
+      hint: 'Điểm tích lũy đã xác minh',
       iconKind: 'star',
     },
     {
@@ -433,11 +443,11 @@ export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
     competency: deriveCompetency(radar),
     skills,
     clubs: clubs ?? [],
+    clubsAvailable: clubs !== null,
     menu: [
       { id: 'm1', label: 'Câu lạc bộ của tôi', count: clubsCount, iconKind: 'flag' },
       { id: 'm2', label: 'Lịch học & Sự kiện đã lưu', iconKind: 'calendar' },
       { id: 'm3', label: 'Trải nghiệm cá nhân & Minh chứng', iconKind: 'trophy' },
-      { id: 'm4', label: 'Kho quà CLB', iconKind: 'gift' },
     ],
     selfProfile,
   };

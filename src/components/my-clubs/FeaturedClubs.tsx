@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import PublicMedia from '@/components/common/PublicMedia';
+import CardPressTarget from '@/components/common/CardPressTarget';
 import type { FeaturedClub } from '@/types/myClubs';
 
 type Props = {
@@ -40,32 +41,38 @@ export default function FeaturedClubs({
           const pending = pendingIds.has(c.id);
           const joining = joiningId === c.id;
           return (
-            <Pressable key={c.id} style={styles.card} onPress={() => onPressClub(c)}>
-              <View style={[styles.tag, { backgroundColor: c.tagBg }]}>
+            <View key={c.id} style={styles.card}>
+              <CardPressTarget label={`Xem chi tiết ${c.name}`} onPress={() => onPressClub(c)} />
+              <View pointerEvents="none" style={[styles.tag, { backgroundColor: c.tagBg }]}>
                 <Text style={[styles.tagText, { color: c.tagColor }]}>{c.tag}</Text>
               </View>
-              <View style={styles.identity}>
+              <View pointerEvents="none" style={styles.identity}>
                 {c.logoUrl && <View style={styles.logo}><PublicMedia kind="logo" uri={c.logoUrl} /></View>}
                 <Text style={styles.name}>{c.name}</Text>
               </View>
-              <Text style={styles.desc} numberOfLines={3}>
+              <Text pointerEvents="none" style={styles.desc} numberOfLines={3}>
                 {c.description}
               </Text>
 
-              <Pressable
-                style={[styles.join, pending && styles.joinOff]}
-                disabled={pending || joining}
-                onPress={() => onJoin(c)}>
-                {joining ? (
-                  <ActivityIndicator size="small" color="#374151" />
-                ) : (
-                  <>
-                    {!pending && <Plus size={14} color="#374151" />}
-                    <Text style={styles.joinText}>{pending ? 'Đã gửi đơn' : 'Tham gia'}</Text>
-                  </>
-                )}
-              </Pressable>
-            </Pressable>
+              <View collapsable={false}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: pending || joining, busy: joining }}
+                  tabIndex={pending || joining ? -1 : 0}
+                  disabled={pending || joining}
+                  style={[styles.join, pending && styles.joinOff]}
+                  onPress={() => { if (!pending && !joining) onJoin(c); }}>
+                  {joining ? (
+                    <ActivityIndicator size="small" color="#374151" />
+                  ) : (
+                    <>
+                      {!pending && <Plus size={14} color="#374151" />}
+                      <Text style={styles.joinText}>{pending ? 'Đã gửi đơn' : 'Tham gia'}</Text>
+                    </>
+                  )}
+                </Pressable>
+              </View>
+            </View>
           );
         })}
       </ScrollView>

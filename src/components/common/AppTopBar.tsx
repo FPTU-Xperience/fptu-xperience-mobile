@@ -66,7 +66,7 @@ export default function AppTopBar({ title }: Props) {
       <View style={styles.brand}>
         <Image source={logoUrl} style={styles.logo} contentFit="contain" />
         <Text style={styles.brandText}>
-          Clubhub<Text style={styles.brandDot}>.</Text>
+          ClubHub<Text style={styles.brandDot}>.</Text>
         </Text>
       </View>
 
@@ -124,7 +124,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 13,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#DFE7EF',
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
   logo: {
@@ -133,9 +136,9 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#fff',
   },
-  brandText: { fontWeight: '800', fontSize: 20, color: '#111827', letterSpacing: -0.5 },
+  brandText: { fontWeight: '800', fontSize: 18, color: '#243E57', letterSpacing: -0.5 },
   brandDot: { color: '#F97316' },
-  title: { fontWeight: '700', fontSize: 16, color: '#111827' },
+  title: { fontWeight: '700', fontSize: 14, color: '#496279' },
   right: {
     flex: 1,
     flexDirection: 'row',

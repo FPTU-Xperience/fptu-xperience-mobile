@@ -7,9 +7,10 @@ import {
   Presentation,
   type LucideIcon,
 } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import PublicMedia from '@/components/common/PublicMedia';
+import CardPressTarget from '@/components/common/CardPressTarget';
 import type { Club, ClubIconKind, TagTone } from '@/types/club';
 
 const ICONS: Record<ClubIconKind, LucideIcon> = {
@@ -38,8 +39,9 @@ export default function ClubCard({ club, onPressDetail, onPressBookmark }: Props
 
   return (
     <View style={styles.card}>
+      <CardPressTarget label={`Khám phá ${club.name}`} onPress={onPressDetail ? () => onPressDetail(club) : undefined} />
       {/* Banner */}
-      <View style={[styles.banner, { backgroundColor: club.bannerColor }]}>
+      <View pointerEvents="none" style={[styles.banner, { backgroundColor: club.bannerColor }]}>
         <PublicMedia kind="cover" uri={club.coverImageUrl}>
           <View style={styles.deco} />
         </PublicMedia>
@@ -55,7 +57,7 @@ export default function ClubCard({ club, onPressDetail, onPressBookmark }: Props
       </View>
 
       {/* Icon nổi */}
-      <View style={[styles.iconBox, { backgroundColor: club.iconBg }]}>
+      <View pointerEvents="none" style={[styles.iconBox, { backgroundColor: club.iconBg }]}>
         <PublicMedia kind="logo" uri={club.logoUrl}>
           <Icon size={club.iconLabel ? 22 : 28} color="#fff" />
           {club.iconLabel ? <Text style={styles.iconLabel}>{club.iconLabel}</Text> : null}
@@ -63,7 +65,7 @@ export default function ClubCard({ club, onPressDetail, onPressBookmark }: Props
       </View>
 
       {/* Body */}
-      <View style={styles.body}>
+      <View pointerEvents="none" style={styles.body}>
         <View style={styles.tags}>
           {club.tags.map((t) => (
             <View key={t.label} style={[styles.tag, { backgroundColor: TAG_STYLE[t.tone].bg }]}>
@@ -82,17 +84,17 @@ export default function ClubCard({ club, onPressDetail, onPressBookmark }: Props
         <Text style={styles.desc}>{club.description}</Text>
       </View>
 
-      <View style={styles.divider} />
+      <View pointerEvents="none" style={styles.divider} />
 
-      <View style={styles.footer}>
+      <View pointerEvents="none" style={styles.footer}>
         <View style={styles.codeRow}>
           <View style={styles.codeDot} />
           <Text style={styles.code}>{club.code}</Text>
         </View>
-        <Pressable style={styles.detail} onPress={() => onPressDetail?.(club)}>
+        <View style={styles.detail}>
           <Text style={styles.detailText}>Khám phá</Text>
           <ArrowUpRight size={14} color="#C2410C" />
-        </Pressable>
+        </View>
       </View>
     </View>
   );
