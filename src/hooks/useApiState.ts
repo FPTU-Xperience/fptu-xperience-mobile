@@ -63,8 +63,8 @@ export function useApiState<T>(fetcher: () => Promise<T>, deps: readonly unknown
 
   useEffect(() => {
     let cancelled = false;
-    fetcherRef
-      .current()
+    Promise.resolve()
+      .then(() => fetcherRef.current())
       .then((data) => {
         if (cancelled) return;
         setResult({ key, data, error: null });

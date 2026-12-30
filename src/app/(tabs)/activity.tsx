@@ -14,11 +14,14 @@ import {
 import EventCard from '@/components/activity/EventCard';
 import AchievementMissionPanel from '@/components/activity/AchievementMissionPanel';
 import ErrorState from '@/components/common/ErrorState';
+import EmptyState from '@/components/common/EmptyState';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
 import FilterChips from '@/components/common/FilterChips';
 import InfiniteListFooter from '@/components/common/InfiniteListFooter';
 import ListScreenLayout from '@/components/common/ListScreenLayout';
 import ScreenHeader from '@/components/common/ScreenHeader';
 import SearchBar from '@/components/common/SearchBar';
+import SegmentedControl from '@/components/common/SegmentedControl';
 import { useInfiniteList } from '@/hooks/useInfiniteList';
 import { getApiErrorMessage } from '@/services/apiClient';
 import {
@@ -31,7 +34,7 @@ import type { ActivityEvent, ActivityFeed, ActivityScope, FilterKey } from '@/ty
 import type { ScheduleEvent } from '@/types/schedule';
 
 const PAGE_SIZE = 6;
-const VIEWS = [{ key: 'activities', label: 'Hoạt động' }, { key: 'quests', label: 'Nhiệm vụ' }] as const;
+const VIEWS = [{ key: 'activities', label: 'Hoạt động' }, { key: 'recruitment', label: 'Tuyển nhân sự' }, { key: 'quests', label: 'Nhiệm vụ' }] as const;
 const SCOPES: { key: ActivityScope; label: string }[] = [
   { key: 'all', label: 'Mọi phạm vi' },
   { key: 'campus', label: 'Cấp trường' },
@@ -43,21 +46,22 @@ export default function ActivityScreen() {
   const router = useRouter();
   const { view, questId, clubId, clubName } = useLocalSearchParams<{ view?: string; questId?: string; clubId?: string; clubName?: string }>();
   const clubFilter = clubId && /^[1-9]\d*$/.test(clubId) && Number.isSafeInteger(Number(clubId)) ? Number(clubId) : undefined;
-  const mode = view === 'quests' ? 'quests' : 'activities';
+  const mode = view === 'quests' || view === 'recruitment' ? view : 'activities';
   return (
     <ListScreenLayout title="Hoạt động">
       <View style={styles.viewSwitcher}>
-        <FilterChips<'activities' | 'quests'> filters={[...VIEWS]} selected={mode} onSelect={(next) => router.setParams({ view: next, questId: '' })} />
+        <SegmentedControl options={[...VIEWS]} selected={mode} onSelect={(next) => router.setParams({ view: next, questId: '' })} />
       </View>
       <View style={styles.directory}>
         {mode === 'quests' ? <AchievementMissionPanel questId={questId} clearQuest={() => router.setParams({ questId: '' })} />
-          : <ActivityDirectory key={clubFilter ?? 'all'} clubId={clubFilter} clubName={clubName} />}
+          : <ActivityDirectory key={`${mode}:${clubFilter ?? 'all'}`} clubId={clubFilter} clubName={clubName} recruitmentOnly={mode === 'recruitment'} />}
       </View>
     </ListScreenLayout>
   );
 }
 
-function ActivityDirectory({ clubId, clubName }: { clubId?: number; clubName?: string }) {
+function ActivityDirectory({ clubId, clubName, recruitmentOnly }: { clubId?: number; clubName?: string; recruitmentOnly: boolean }) {
+  const showError = useErrorNotice();
   const router = useRouter();
   const [keyword, setKeyword] = useState('');
   const [filter, setFilter] = useState<FilterKey>('all');
@@ -96,6 +100,7 @@ function ActivityDirectory({ clubId, clubName }: { clubId?: number; clubName?: s
         scope,
         cursor,
         limit: PAGE_SIZE,
+        recruitmentOnly,
       });
       return {
         items: res.events,
@@ -103,11 +108,12 @@ function ActivityDirectory({ clubId, clubName }: { clubId?: number; clubName?: s
         meta: res,
       };
     },
-    [clubId, debouncedKeyword, filter, scope],
+    [clubId, debouncedKeyword, filter, scope, recruitmentOnly],
     { keyOf: (e) => e.id, getErrorMessage: getApiErrorMessage },
   );
 
   const loadRegistrationStatus = useCallback(async () => {
+    if (recruitmentOnly) return;
     try {
       const schedule = await fetchSchedule({ limit: 100 });
       const next: Record<string, Pick<ScheduleEvent, 'isRegistered' | 'registrationVersion' | 'canCancelRegistration'>> = {};
@@ -128,7 +134,7 @@ function ActivityDirectory({ clubId, clubName }: { clubId?: number; clubName?: s
     } catch {
       // Activity feed vẫn hiển thị được nếu schedule endpoint lỗi.
     }
-  }, []);
+  }, [recruitmentOnly]);
 
   useEffect(() => {
     const task = Promise.resolve().then(loadRegistrationStatus);
@@ -162,7 +168,7 @@ function ActivityDirectory({ clubId, clubName }: { clubId?: number; clubName?: s
   );
 
   const openDetail = (event: ActivityEvent) => {
-    router.push({ pathname: '/event/[id]', params: { id: event.id } });
+    router.push({ pathname: '/event/[id]', params: { id: event.id, ...(recruitmentOnly ? { tab: 'recruitment' } : {}) } });
   };
 
   const handleRegistration = (event: ActivityEvent) => {
@@ -190,9 +196,10 @@ function ActivityDirectory({ clubId, clubName }: { clubId?: number; clubName?: s
           return next;
         });
       }
-      Alert.alert(result.success ? 'Đăng ký thành công' : 'Đăng ký thất bại', result.message);
+      if (result.success) Alert.alert('Đăng ký thành công', result.message);
+      else showError('Chưa thể đăng ký hoạt động', result.message);
     } catch (err) {
-      Alert.alert('Đăng ký thất bại', getApiErrorMessage(err));
+      showError('Chưa thể đăng ký hoạt động', err);
     } finally {
       setRegistrationLoadingId(null);
     }
@@ -210,9 +217,10 @@ function ActivityDirectory({ clubId, clubName }: { clubId?: number; clubName?: s
         }));
         await loadRegistrationStatus();
       }
-      Alert.alert(result.success ? 'Đã hủy đăng ký' : 'Hủy đăng ký thất bại', result.message);
+      if (result.success) Alert.alert('Đã hủy đăng ký', result.message);
+      else showError('Chưa thể hủy đăng ký', result.message);
     } catch (err) {
-      Alert.alert('Hủy đăng ký thất bại', getApiErrorMessage(err));
+      showError('Chưa thể hủy đăng ký', err);
     } finally {
       setRegistrationLoadingId(null);
     }
@@ -221,11 +229,11 @@ function ActivityDirectory({ clubId, clubName }: { clubId?: number; clubName?: s
   // Truyền dạng element (không phải component) để ô tìm kiếm không bị mất focus khi gõ
   const header = (
     <View>
-      <ScreenHeader campus={meta?.campus} title="Tìm hoạt động" />
+      <ScreenHeader campus={meta?.campus} title={recruitmentOnly ? 'Hoạt động đang tuyển nhân sự' : 'Tất cả hoạt động'} />
       <SearchBar
         value={keyword}
         onChangeText={setKeyword}
-        placeholder="Tìm hoạt động..."
+        placeholder="Tên hoạt động, địa điểm hoặc CLB…"
       />
       {meta && <FilterChips filters={meta.filters} selected={filter} onSelect={setFilter} />}
       {clubId && <Text style={styles.empty}>Hoạt động của {clubName || 'CLB đã chọn'}</Text>}
@@ -237,7 +245,9 @@ function ActivityDirectory({ clubId, clubName }: { clubId?: number; clubName?: s
         <View style={styles.summaryLeft}>
           <View style={styles.dot} />
           <Text style={styles.summaryText}>
-            {meta?.scope === scope && meta.total !== undefined ? `${meta.total} hoạt động để khám phá` : 'Hoạt động phù hợp'}
+            {meta?.scope === scope && meta.total !== undefined
+              ? `${meta.total} ${recruitmentOnly ? 'hoạt động đang tuyển' : 'hoạt động để khám phá'}`
+              : recruitmentOnly ? 'Các vị trí đang tuyển' : 'Hoạt động phù hợp'}
           </Text>
         </View>
       </View>
@@ -245,11 +255,12 @@ function ActivityDirectory({ clubId, clubName }: { clubId?: number; clubName?: s
   );
 
   const empty = error ? (
-    <ErrorState message={error} onRetry={retry} loading={loading} />
+    <ErrorState title={recruitmentOnly ? 'Chưa tải được đợt tuyển nhân sự' : 'Chưa tải được hoạt động'}
+      message={error} onRetry={retry} loading={loading} />
   ) : loading ? (
     <ActivityIndicator color="#F97316" style={styles.loader} />
   ) : (
-    <Text style={styles.empty}>Không tìm thấy hoạt động phù hợp</Text>
+    <EmptyState title={recruitmentOnly ? 'Chưa có hoạt động đang tuyển phù hợp' : 'Không tìm thấy hoạt động phù hợp'} />
   );
 
   return (
@@ -262,7 +273,8 @@ function ActivityDirectory({ clubId, clubName }: { clubId?: number; clubName?: s
             <EventCard
               event={item}
               onPressDetail={openDetail}
-              onRegistration={handleRegistration}
+              detailLabel={recruitmentOnly ? 'Xem vị trí cần tuyển' : undefined}
+              onRegistration={recruitmentOnly ? undefined : handleRegistration}
               registrationLoading={registrationLoadingId === item.id}
             />
           </View>

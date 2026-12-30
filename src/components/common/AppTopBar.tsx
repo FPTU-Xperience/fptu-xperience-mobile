@@ -91,15 +91,9 @@ export default function AppTopBar({ title }: Props) {
           accessibilityLabel="Mở thông báo"
           accessibilityHint={unread > 0 ? `${unread} thông báo chưa đọc` : undefined}>
           <Bell size={22} color="#374151" />
-          {unread > 0 ? (
-            unread > 99 ? (
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>99+</Text>
-              </View>
-            ) : (
-              <View style={styles.dot} />
-            )
-          ) : null}
+          {unread > 0 && <View style={styles.badge}>
+            <Text style={styles.badgeText}>{unread > 99 ? '99+' : unread}</Text>
+          </View>}
         </Pressable>
 
         <Pressable
@@ -163,17 +157,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF1E6',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  dot: {
-    position: 'absolute',
-    top: 0,
-    right: 1,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#F97316',
-    borderWidth: 1.5,
-    borderColor: '#fff',
   },
   badge: {
     position: 'absolute',

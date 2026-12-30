@@ -17,9 +17,9 @@ type TabConfig = { icon: LucideIcon; label: string; center?: boolean };
 // key = tên route (tên file trong app/(tabs)). Route không có ở đây sẽ không hiện trên bar
 // (vd: scan, my-clubs).
 const TABS: Record<string, TabConfig> = {
-    explore: { icon: Compass, label: 'Khám Phá' },
+    explore: { icon: Compass, label: 'Khám phá' },
     allClubs: { icon: Users, label: 'Câu lạc bộ' },
-    schedule: { icon: CalendarDays, label: 'Lịch Trình', center: true },
+    schedule: { icon: CalendarDays, label: 'Lịch trình', center: true },
     activity: { icon: Sparkles, label: 'Hoạt động' },
     'my-clubs': { icon: NotepadText, label: 'Đơn của tôi' },
 };
@@ -81,7 +81,7 @@ export default function AppTabBar({
                     // Nút giữa: vòng tròn cam nổi lên trên thanh bar
                     if (config.center) {
                         return (
-                            <Pressable key={route.key} onPress={onPress} style={styles.centerSlot}>
+                            <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} onPress={onPress} style={styles.centerSlot}>
                                 <View style={styles.centerButton}>
                                     <Icon size={28} color="#fff" strokeWidth={2} />
                                 </View>
@@ -95,7 +95,7 @@ export default function AppTabBar({
                     }
 
                     return (
-                        <Pressable key={route.key} onPress={onPress} style={styles.tab}>
+                        <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} onPress={onPress} style={styles.tab}>
                             <Icon size={24} color={color} strokeWidth={focused ? 2.4 : 2} />
                             <Text style={[styles.label, { color }]} numberOfLines={1}>
                                 {config.label}

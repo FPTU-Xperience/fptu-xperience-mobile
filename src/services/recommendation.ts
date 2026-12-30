@@ -5,9 +5,7 @@
 // - Gợi ý hoạt động: GET /api/v2/recommendations/activities?limit=6&scope=PERIOD
 // - Gợi ý CLB:      GET /api/v2/recommendations/clubs?limit=6&scope=PERIOD
 //
-// Quy tắc quan trọng: endpoint gợi ý trả `available:false` khi chưa có dữ liệu
-// xử lý / chính sách điểm chưa duyệt. Lúc đó KHÔNG được bịa — service fallback
-// sang feed/danh sách chuẩn để người dùng vẫn thấy nội dung thật.
+// Gợi ý chỉ xếp thứ tự các mục trong feed hoạt động và danh mục CLB công khai.
 //
 // `hero`, `quickActions`, `moreCta` là copy marketing tĩnh (không phải dữ liệu
 // API) nên khai báo hằng số ở đây.
@@ -18,7 +16,6 @@ import { clubImages, publicImageUrl } from '@/services/publicMedia';
 import { decorFor } from '@/services/uiDerive';
 import type {
   RecoClub,
-  RecoClubCategoryKey,
   RecoEvent,
   RecoEventFilterKey,
   RecoFilter,
@@ -36,14 +33,10 @@ import type {
   StudentActivityPage,
 } from '@/types/api';
 
-// Số hoạt động gợi ý mỗi lần (endpoint giới hạn tối đa 6).
-const EVENT_LIMIT = 6;
-// Section "Câu lạc bộ dành cho bạn": pool lấy từ API gợi ý
-// /api/v2/recommendations/clubs (backend trả về tối đa 18 CLB), chia đúng
-// 3 trang × 6 CLB. Nếu API trả >18 thì CHỈ GIỮ 18 (3 trang), bỏ phần thừa.
+const RECOMMENDATION_LIMIT = 6;
 const CLUBS_PAGE_SIZE = 6;
 const CLUBS_MAX_PAGES = 3;
-const CLUBS_MAX_POOL = CLUBS_PAGE_SIZE * CLUBS_MAX_PAGES; // 18
+const CLUBS_MAX_POOL = CLUBS_PAGE_SIZE * CLUBS_MAX_PAGES;
 
 // ---------------------------------------------------------------------------
 // Copy tĩnh (marketing) — không phải dữ liệu API.
@@ -81,12 +74,14 @@ const EVENT_FILTERS: RecoFilter<RecoEventFilterKey>[] = [
   { key: 'ongoing', label: 'Đang diễn ra' },
 ];
 
-const CLUB_FILTERS: RecoFilter<RecoClubCategoryKey>[] = [
-  { key: 'all', label: 'Tất cả' },
-  { key: 'tech', label: 'Công nghệ' },
-  { key: 'community', label: 'Cộng đồng' },
-  { key: 'academic', label: 'Học thuật' },
-];
+const CLUB_CATEGORY_LABELS: Record<string, string> = {
+  TECHNOLOGY: 'Công nghệ',
+  ARTS: 'Nghệ thuật',
+  SPORTS: 'Thể thao',
+  VOLUNTEER: 'Cộng đồng',
+  ACADEMIC: 'Học thuật',
+  OTHER: 'Khác',
+};
 
 // ---------------------------------------------------------------------------
 // Mapping DTO → UI
@@ -127,31 +122,14 @@ function toRecoClub(dto: ClubDirectory): RecoClub {
   const decor = decorFor(dto.code || dto.name);
   const up = (dto.category ?? '').trim().toUpperCase();
 
-  const category: RecoClubCategoryKey =
-    up === 'TECHNOLOGY'
-      ? 'tech'
-      : up === 'ACADEMIC'
-        ? 'academic'
-        : up === 'ARTS'
-          ? 'community'
-          : 'community';
-
-  const categoryLabelMap: Record<string, string> = {
-    TECHNOLOGY: 'CÔNG NGHỆ & PHẦN MỀM',
-    ARTS: 'ÂM NHẠC & NGHỆ THUẬT',
-    SPORTS: 'THỂ THAO',
-    VOLUNTEER: 'TÌNH NGUYỆN & CỘNG ĐỒNG',
-    ACADEMIC: 'HỌC THUẬT',
-    BUSINESS: 'KINH DOANH',
-    OTHER: 'KHÁC',
-  };
+  const category = up || 'OTHER';
 
   return {
     id: String(dto.id),
     code: dto.code,
     name: dto.name,
     category,
-    categoryLabel: categoryLabelMap[up] ?? (dto.category || 'CLB').toUpperCase(),
+    categoryLabel: CLUB_CATEGORY_LABELS[category] ?? dto.category,
     recruiting: dto.isRecruiting,
     recruitingLabel: dto.isRecruiting ? 'Đang tuyển thành viên' : 'Chờ đợt tuyển mới',
     hubLabel: dto.campusCode || 'HOLA CAMPUS',
@@ -165,205 +143,113 @@ function toRecoClub(dto: ClubDirectory): RecoClub {
   };
 }
 
-/** StudentClubMetadata (từ API gợi ý /recommend) → RecoClub. */
-function toRecoClubFromMeta(meta: {
-  clubId: number;
-  clubCode: string;
-  clubName: string;
-  category: string;
-  campusCode: string;
-  isRecruiting: boolean;
-}): RecoClub {
-  const decor = decorFor(meta.clubCode || meta.clubName);
-  const up = (meta.category ?? '').trim().toUpperCase();
-  const category: RecoClubCategoryKey =
-    up === 'TECHNOLOGY' ? 'tech' : up === 'ACADEMIC' ? 'academic' : 'community';
-
-  return {
-    id: String(meta.clubId),
-    code: meta.clubCode,
-    name: meta.clubName,
-    category,
-    categoryLabel: (meta.category || 'CLB').toUpperCase(),
-    recruiting: meta.isRecruiting,
-    recruitingLabel: meta.isRecruiting ? 'Đang tuyển thành viên' : 'Chờ đợt tuyển mới',
-    hubLabel: meta.campusCode || 'HOLA CAMPUS',
-    tagline: '',
-    bannerColor: decor.banner,
-    ...clubImages(),
-    logoBg: decor.logoBg,
-    logoText: (meta.clubCode ?? '').slice(0, 2).toUpperCase() || 'CLB',
-    schedule: null,
-    description: '',
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Fetch
-// ---------------------------------------------------------------------------
-
-/** Hoạt động gợi ý; fallback sang feed thường khi endpoint gợi ý không khả dụng. */
-async function fetchRecoEvents(query: RecommendationQuery): Promise<RecoEvent[]> {
-  const statusFilter =
-    query.eventStatus === 'upcoming'
-      ? 'UPCOMING'
-      : query.eventStatus === 'ongoing'
-        ? 'LIVE'
-        : null;
-
-  // Explicit search uses the searchable feed.
-  if (!query.keyword?.trim()) try {
-    const params = toQuery({
-      limit: EVENT_LIMIT,
-      scope: 'PERIOD',
-      semesterId: null,
-    });
-    const rec = await apiFetch<RecommendedActivitiesResponse>(
-      `/api/v2/recommendations/activities${params}`,
-    );
-
-    if (rec.available && rec.items?.length) {
-      let items = rec.items.map((r) => r.activity);
-      if (statusFilter) {
-        items = items.filter(
-          (a) => a.status?.trim().toUpperCase() === statusFilter,
-        );
-      }
-      return items.map(toRecoEvent);
-    }
-  } catch {
-    // Rơi xuống feed thường bên dưới.
-  }
-
-  // 2) Fallback: feed hoạt động thật.
-  const feedQuery = toQuery({
-    status: statusFilter,
-    search: query.keyword?.trim() || null,
-    page: 1,
-    pageSize: EVENT_LIMIT,
-  });
-  const page = await apiFetch<StudentActivityPage>(
-    `/api/v2/activities/feed${feedQuery}`,
-  );
-  return (page.items ?? []).map(toRecoEvent);
-}
-
-/**
- * Pool CLB gợi ý (đã lọc theo từ khoá + danh mục, CHẶN ở CLUBS_MAX_POOL) để
- * phân trang phía client.
- *
- * Nguồn chính: API gợi ý riêng /api/v2/recommendations/clubs (trả về tối đa
- * 18 CLB). Nếu API gợi ý không khả dụng (available:false / lỗi), fallback sang
- * DANH LỤC CLB thật (GET /api/clubs) để người dùng vẫn thấy nội dung thật.
- * Dù nguồn trả bao nhiêu, pool luôn bị cắt ở CLUBS_MAX_POOL (18) để phân trang
- * đúng 3 trang × 6 CLB (thừa thì bỏ).
- */
-async function loadAllClubs(query: RecommendationQuery): Promise<RecoClub[]> {
-  const keyword = query.keyword?.trim() || null;
-  const matchesKeyword = (c: RecoClub) =>
-    !keyword ||
-    c.name.toLowerCase().includes(keyword.toLowerCase()) ||
-    c.code.toLowerCase().includes(keyword.toLowerCase());
-  const matchesCategory = (c: RecoClub) =>
-    query.category === 'all' || c.category === query.category;
-
-  // 1) Nguồn chính: API gợi ý CLB riêng.
+export async function fetchRecommendedIds(kind: 'activities' | 'clubs'): Promise<string[]> {
+  const query = toQuery({ limit: RECOMMENDATION_LIMIT, scope: 'PERIOD' });
   try {
-    const params = toQuery({ limit: CLUBS_MAX_POOL, scope: 'PERIOD' });
-    const rec = await apiFetch<RecommendedClubsResponse>(
-      `/api/v2/recommendations/clubs${params}`,
+    const result = await apiFetch<RecommendedActivitiesResponse | RecommendedClubsResponse>(
+      `/api/v2/recommendations/${kind}${query}`,
     );
-    if (rec.available && rec.items?.length) {
-      const items = rec.items
-        .map((r) => toRecoClubFromMeta(r.club))
-        .filter((c) => matchesKeyword(c) && matchesCategory(c));
-      if (items.length) {
-        // The recommendation contract carries club identity but no public media.
-        // Join with a single directory read, without changing ranking or visibility.
-        const directory = await apiFetch<ClubDirectory[]>('/api/clubs?active=true', { timeoutMs: 5000 }).catch(() => []);
-        const byId = new Map((Array.isArray(directory) ? directory : []).map((club) => [String(club.id), club]));
-        return items.slice(0, CLUBS_MAX_POOL).map((club) => ({ ...club, ...clubImages(byId.get(club.id)) }));
+    if (result?.available !== true || !Array.isArray(result.items)) return [];
+    const rows = result.items
+      .map((item) => ({ rank: item.rank, id: 'activity' in item ? item.activity?.id : item.club?.clubId }))
+      .filter(({ rank, id }) => Number.isInteger(rank) && rank > 0 && typeof id === 'number' && Number.isSafeInteger(id) && id > 0)
+      .sort((left, right) => left.rank - right.rank);
+    return [...new Set(rows.map(({ id }) => String(id)))].slice(0, RECOMMENDATION_LIMIT);
+  } catch {
+    // The directory and activity feed are still available when ranking fails.
+    return [];
+  }
+}
+
+export function prioritizeRecommendedItems<T extends { id: string }>(items: T[], recommendedIds: string[] = []): T[] {
+  if (!recommendedIds.length) return items;
+  const rank = new Map(recommendedIds.map((id, index) => [id, index]));
+  return [...items].sort((left, right) =>
+    (rank.get(left.id) ?? rank.size) - (rank.get(right.id) ?? rank.size));
+}
+
+export function selectRecoEvents(events: RecoEvent[], recommendedIds: string[] | undefined, status: RecoEventFilterKey) {
+  return prioritizeRecommendedItems(events.filter((event) => status === 'all' || event.status === status), recommendedIds)
+    .slice(0, RECOMMENDATION_LIMIT);
+}
+
+async function fetchDiscoveryEvents(): Promise<RecoEvent[]> {
+  const activities = new Map<number, StudentActivityItem>();
+  let scopeVersion: string | undefined;
+  for (let page = 1; ; page++) {
+    const value = await apiFetch<StudentActivityPage>(`/api/v2/activities/feed?page=${page}&pageSize=100`);
+    if (!Array.isArray(value?.items) || value.page !== page || !Number.isInteger(value.totalPages)
+      || value.totalPages < 0 || value.totalPages > 1000 || typeof value.scopeVersion !== 'string') {
+      throw new Error('Danh sách hoạt động chưa sẵn sàng. Hãy thử lại.');
+    }
+    if (scopeVersion !== undefined && scopeVersion !== value.scopeVersion) {
+      throw new Error('Quyền xem hoạt động đã thay đổi. Hãy tải lại danh sách.');
+    }
+    scopeVersion = value.scopeVersion;
+    for (const item of value.items) {
+      if (item.isInternal !== true && ['UPCOMING', 'LIVE'].includes(item.status)
+        && Number.isSafeInteger(item.id) && item.id > 0 && Number.isFinite(Date.parse(item.startTime))
+        && !activities.has(item.id)) {
+        activities.set(item.id, item);
       }
     }
-  } catch {
-    // Rơi xuống danh sách CLB thật bên dưới.
+    if (page >= value.totalPages) break;
   }
-
-  // 2) Fallback: danh sách CLB thật (toàn bộ active), cắt ở CLUBS_MAX_POOL.
-  const listQuery = toQuery({ active: true, search: keyword });
-  const list = await apiFetch<ClubDirectory[]>(`/api/clubs${listQuery}`);
-  return (list ?? [])
-    .map(toRecoClub)
-    .filter((c) => matchesKeyword(c) && matchesCategory(c))
-    .slice(0, CLUBS_MAX_POOL);
+  return [...activities.values()]
+    .sort((left, right) => Date.parse(right.startTime) - Date.parse(left.startTime))
+    .map(toRecoEvent);
 }
 
-/**
- * CLB, phân trang phía client: đúng CLUBS_MAX_PAGES trang, CLUBS_PAGE_SIZE CLB/trang.
- * Pool đã bị chặn ở CLUBS_MAX_POOL (18) trong loadAllClubs → pageCount tối đa 3.
- */
-async function fetchRecoClubs(query: RecommendationQuery): Promise<
-  { clubs: RecoClub[]; page: number; total: number; pageCount: number }
+export async function fetchRecoBase(): Promise<
+  Pick<RecommendationResponse, 'campus' | 'hero' | 'quickActions' | 'events' | 'moreCta'>
 > {
-  const all = await loadAllClubs(query);
-  const pageCount = Math.min(
-    CLUBS_MAX_PAGES,
-    Math.max(1, Math.ceil(all.length / CLUBS_PAGE_SIZE)),
-  );
-  const page = Math.min(Math.max(1, query.page ?? 1), pageCount);
-  const start = (page - 1) * CLUBS_PAGE_SIZE;
-  return {
-    clubs: all.slice(start, start + CLUBS_PAGE_SIZE),
-    page,
-    total: all.length,
-    pageCount,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// API công khai cho màn Khám phá — tách 2 phần để UI chỉ refetch đúng phần đổi:
-//   - fetchRecoBase: hero + events (không phụ thuộc page)
-//   - fetchRecoClubsSection: chỉ section CLB (phân trang) — bấm next/prev
-//     chỉ gọi lại hàm này, phần events trên màn giữ nguyên.
-// ---------------------------------------------------------------------------
-
-/** Phần nền: hero/quickActions/moreCta + hoạt động gợi ý (không phân trang). */
-export async function fetchRecoBase(
-  query: RecommendationQuery = {},
-): Promise<Pick<RecommendationResponse, 'campus' | 'hero' | 'quickActions' | 'events' | 'moreCta'>> {
   const [events, me] = await Promise.all([
-    fetchRecoEvents(query),
+    fetchDiscoveryEvents(),
     apiFetch<{ campusCode?: string | null }>('/api/users/me').catch(() => null),
   ]);
   const campus = campusInfo(me?.campusCode);
-  const hero: RecoHero = {
-    ...HERO,
-    eyebrow: campus.heroEyebrow,
-    description: campus.heroDescription,
-  };
   return {
     campus: campus.display,
-    hero,
+    hero: { ...HERO, eyebrow: campus.heroEyebrow, description: campus.heroDescription },
     quickActions: QUICK_ACTIONS,
     events: { filters: EVENT_FILTERS, items: events },
     moreCta: MORE_CTA,
   };
 }
 
-/** Section "Câu lạc bộ dành cho bạn" (3 trang × 6 CLB, pool từ API gợi ý). */
-export async function fetchRecoClubsSection(
-  query: RecommendationQuery = {},
-): Promise<RecommendationResponse['clubs']> {
-  const clubs = await fetchRecoClubs(query);
+export async function fetchRecoClubs(): Promise<RecoClub[]> {
+  const result = await apiFetch<ClubDirectory[] | { items: ClubDirectory[] }>('/api/clubs?active=true');
+  const rows = Array.isArray(result) ? result : result?.items;
+  if (!Array.isArray(rows)) throw new Error('Danh mục câu lạc bộ chưa sẵn sàng. Hãy thử lại.');
+  return rows
+    .filter((club) => Number.isSafeInteger(club.id) && club.id > 0 && club.isActive !== false)
+    .map(toRecoClub)
+    .sort((left, right) => left.name.localeCompare(right.name, 'vi'));
+}
+
+function normalizeSearch(value: string): string {
+  return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd').trim();
+}
+
+export function selectRecoClubsSection(
+  directory: RecoClub[],
+  recommendedIds: string[] | undefined,
+  { keyword = '', category = 'all', page = 1 }: RecommendationQuery,
+): RecommendationResponse['clubs'] {
+  const suggested = prioritizeRecommendedItems(directory, recommendedIds).slice(0, CLUBS_MAX_POOL);
+  const categories = new Map(suggested.map((club) => [club.category, club.categoryLabel]));
+  const filters = [...categories].map(([key, label]) => ({ key, label }));
+  const other = filters.findIndex(({ key }) => key === 'OTHER');
+  if (other >= 0) filters.push(...filters.splice(other, 1));
+  const search = normalizeSearch(keyword);
+  const matches = suggested.filter((club) => (category === 'all' || club.category === category)
+    && normalizeSearch(`${club.name} ${club.code} ${club.description} ${club.categoryLabel}`).includes(search));
+  const pageCount = Math.max(1, Math.ceil(matches.length / CLUBS_PAGE_SIZE));
+  const current = Math.min(Math.max(1, page), pageCount);
+  const start = (current - 1) * CLUBS_PAGE_SIZE;
   return {
-    filters: CLUB_FILTERS,
-    items: clubs.clubs,
-    // `clubs.page` đã clamp trong fetchRecoClubs (1..pageCount) — nhất quán
-    // với pageCount để Pagination không bao giờ hiện trang ngoài khoảng.
-    pagination: {
-      page: clubs.page,
-      pageCount: clubs.pageCount,
-      total: clubs.total,
-    },
+    filters: [{ key: 'all', label: 'Tất cả' }, ...filters],
+    items: matches.slice(start, start + CLUBS_PAGE_SIZE),
+    pagination: { page: current, total: matches.length, pageCount },
   };
 }

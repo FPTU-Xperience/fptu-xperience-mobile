@@ -9,7 +9,7 @@
 //   "Lịch trình của tôi" — PersonalPages/MySchedulePage). Lỗi riêng,
 //   không làm hỏng tab sắp tới / đang diễn ra.
 
-import { apiFetch, toQuery } from '@/services/apiClient';
+import { apiFetch, getApiErrorMessage, toQuery } from '@/services/apiClient';
 import { decorFor } from '@/services/uiDerive';
 import type { ScheduleEvent, ScheduleFeed } from '@/types/schedule';
 import type {
@@ -196,8 +196,8 @@ export async function fetchSchedule(params: {
     page === 1 ? Promise.allSettled([fetchAttended()]).then(([result]) => result) : null,
   ]);
   const sourceErrors: ScheduleFeed['sourceErrors'] = {};
-  if (liveResult?.status === 'rejected') sourceErrors.live = 'Không tải được hoạt động đang diễn ra.';
-  if (attendedResult?.status === 'rejected') sourceErrors.attended = 'Không tải được lịch sử tham gia.';
+  if (liveResult?.status === 'rejected') sourceErrors.live = getApiErrorMessage(liveResult.reason);
+  if (attendedResult?.status === 'rejected') sourceErrors.attended = getApiErrorMessage(attendedResult.reason);
   const livePage = liveResult?.status === 'fulfilled' ? liveResult.value : null;
   const attended = attendedResult?.status === 'fulfilled' ? attendedResult.value : [];
 

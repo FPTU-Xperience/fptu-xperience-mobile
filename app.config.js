@@ -37,7 +37,8 @@ module.exports = {
       ]
     },
     web: {
-      output: "server",
+      // Local previews use the client router to avoid Metro's SSR module errors.
+      output: process.env.NODE_ENV === "development" ? "single" : "server",
       favicon: "./assets/images/favicon.png"
     },
     plugins: [

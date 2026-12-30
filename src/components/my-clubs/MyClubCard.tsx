@@ -3,6 +3,7 @@ import { ArrowRight, CalendarDays, ExternalLink } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { MyClub } from '@/types/myClubs';
+import PublicMedia from '@/components/common/PublicMedia';
 
 type Props = {
   club: MyClub;
@@ -25,8 +26,10 @@ export default function MyClubCard({ club, onEnter, onPressActivity, onShare }: 
       </View>
 
       <View style={[styles.logo, { backgroundColor: club.logoBg }]}>
-        <Text style={styles.logoSmall}>CLUBHUB</Text>
-        <Text style={styles.logoCode}>{club.logoCode}</Text>
+        <PublicMedia kind="logo" uri={club.logoUrl}>
+          <Text style={styles.logoSmall}>CLUBHUB</Text>
+          <Text style={styles.logoCode}>{club.logoCode}</Text>
+        </PublicMedia>
       </View>
 
       <View style={styles.body}>
@@ -48,7 +51,8 @@ export default function MyClubCard({ club, onEnter, onPressActivity, onShare }: 
           <View style={styles.activityBody}>
             <Text style={styles.activityLabel}>HOẠT ĐỘNG SẮP TỚI</Text>
             <Text style={styles.activityValue} numberOfLines={2}>
-              {activity ? `${activity.title} · ${activity.date}` : 'Lịch hoạt động đang cập nhật'}
+              {activity ? `${activity.title} · ${activity.date}`
+                : club.nextActivityUnavailable ? 'Chưa tải được lịch hoạt động' : 'Chưa có hoạt động sắp tới'}
             </Text>
           </View>
         </Pressable>

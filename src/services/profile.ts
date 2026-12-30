@@ -303,6 +303,7 @@ function mapContributionToEvidence(
 
   const evidence: Evidence = {
     id: item.id,
+    sourceType: source,
     legacy: isLegacy,
     title: item.title,
     issuer: CONTRIBUTION_SOURCE_LABEL[source] ?? source,
@@ -389,7 +390,7 @@ export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
       id: 'eri',
       label: 'Chỉ số ERI',
       value: radar ? formatDecimal(radar.eri) : '—',
-      hint: `Xếp hạng Hola: ${radar?.profileTitle ?? UNKNOWN}`,
+      hint: radar?.profileTitle ?? UNKNOWN,
       iconKind: 'zap',
     },
     {

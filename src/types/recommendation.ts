@@ -1,7 +1,7 @@
 // types/recommendation.ts
 export type RecoEventStatus = 'upcoming' | 'ongoing';
 export type RecoEventFilterKey = 'all' | RecoEventStatus;
-export type RecoClubCategoryKey = 'all' | 'academic' | 'tech' | 'community';
+export type RecoClubCategoryKey = string;
 export type QuickActionIcon = 'compass' | 'calendar' | 'users';
 export type QuickActionRoute = 'activity' | 'schedule' | 'allClubs';
 
@@ -85,9 +85,7 @@ export interface RecoMoreCta {
   button: string;
 }
 
-/** Tham số query của GET /recommendation */
 export interface RecommendationQuery {
-  eventStatus?: RecoEventFilterKey;
   keyword?: string;
   category?: RecoClubCategoryKey;
   page?: number;

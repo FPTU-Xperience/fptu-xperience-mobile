@@ -21,6 +21,8 @@ export default function DetailTabs<T extends string>({ tabs, selected, onSelect 
         return (
           <Pressable
             key={t.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
             onPress={() => onSelect(t.key)}
             style={[styles.tab, active && styles.tabActive]}>
             <Text style={[styles.label, active && styles.labelActive]}>{t.label}</Text>
@@ -35,22 +37,26 @@ export default function DetailTabs<T extends string>({ tabs, selected, onSelect 
 const styles = StyleSheet.create({
   scroll: {
     flexGrow: 0,
-    marginTop: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    marginTop: 16,
+    marginHorizontal: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#DDE5ED',
+    backgroundColor: '#EFF2F5',
   },
-  content: { paddingHorizontal: 16, gap: 22 },
+  content: { padding: 4, gap: 4 },
   tab: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingBottom: 10,
-    marginBottom: -1,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
-  tabActive: { borderBottomColor: '#F97316' },
-  label: { fontSize: 14, fontWeight: '600', color: '#6B7280' },
-  labelActive: { color: '#F97316', fontWeight: '800' },
+  tabActive: { backgroundColor: '#FFF', borderColor: '#F2D0BF' },
+  label: { fontSize: 14, fontWeight: '700', color: '#52657A' },
+  labelActive: { color: '#B43813' },
   badge: { fontSize: 11, fontWeight: '700', borderRadius: 12, paddingHorizontal: 6, paddingVertical: 2, color: '#125A3A', backgroundColor: '#DCF5E8' },
 });

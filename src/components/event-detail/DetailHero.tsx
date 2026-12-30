@@ -1,5 +1,5 @@
 // components/event-detail/DetailHero.tsx
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import PublicMedia from '@/components/common/PublicMedia';
 
@@ -8,9 +8,10 @@ type Props = {
   hubLabel: string;
   color: string;
   coverImageUrl: string | null;
+  onOpenCover?: () => void;
 };
 
-export default function DetailHero({ title, hubLabel, color, coverImageUrl }: Props) {
+export default function DetailHero({ title, hubLabel, color, coverImageUrl, onOpenCover }: Props) {
   return (
     <View style={[styles.banner, { backgroundColor: color }]}>
       <PublicMedia kind="cover" uri={coverImageUrl}>
@@ -21,6 +22,8 @@ export default function DetailHero({ title, hubLabel, color, coverImageUrl }: Pr
         <Text style={styles.pillText}>{hubLabel}</Text>
       </View>
       <Text style={styles.title}>{title}</Text>
+      {coverImageUrl && onOpenCover && <Pressable accessibilityRole="button" accessibilityLabel="Xem ảnh bìa hoạt động"
+        onPress={onOpenCover} style={StyleSheet.absoluteFill} />}
     </View>
   );
 }

@@ -20,21 +20,23 @@ export function getNotification(id: number) {
 
 export function notificationTarget(path?: string | null) {
   if (!path) return null;
-  const activity = /^\/(?:activity|activities|event)\/([1-9]\d*)$/.exec(path);
-  if (activity) return { kind: 'activity' as const, id: activity[1] };
+  const activity = /^\/(?:activity|activities|event)\/([1-9]\d*)(?:\?tab=(overview|rewards|documents|media|assignments|recruitment|contest|attendance))?$/.exec(path);
+  if (activity) return { kind: 'activity' as const, id: activity[1], tab: activity[2] };
   const club = /^\/club\/([1-9]\d*)$/.exec(path);
   if (club) return { kind: 'club' as const, id: club[1] };
   if (/^\/my-clubs(?:\?section=applications)?$/.test(path)) return { kind: 'applications' as const };
-  if (/^\/(?:reports\/[1-9]\d*|personal-experience|my-clubs\?section=nominations)$/.test(path)) return { kind: 'web' as const, path };
+  if (path === '/personal-experience') return { kind: 'experience' as const };
+  if (/^\/(?:reports\/[1-9]\d*|my-clubs\?section=nominations)$/.test(path)) return { kind: 'web' as const, path };
   return null;
 }
 
 export function openNotification(navigation: typeof router, path?: string | null, allowWeb = true) {
   const target = notificationTarget(path);
-  if (target?.kind === 'activity') navigation.push({ pathname: '/event/[id]', params: { id: target.id } });
+  if (target?.kind === 'activity') navigation.push({ pathname: '/event/[id]', params: { id: target.id, ...(target.tab ? { tab: target.tab } : {}) } });
   else if (target?.kind === 'club') navigation.push({ pathname: '/club/[id]', params: { id: target.id } });
   else if (target?.kind === 'applications') navigation.navigate('/my-clubs');
-  else if (allowWeb && target?.kind === 'web') openClubHub(target.path);
+  else if (target?.kind === 'experience') navigation.navigate('/experience');
+  else if (allowWeb && target?.kind === 'web') return openClubHub(target.path);
   else navigation.navigate('/notifications');
 }
 

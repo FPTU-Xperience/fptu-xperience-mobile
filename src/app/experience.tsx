@@ -9,9 +9,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Card from '@/components/common/Card';
 import CardTitle from '@/components/common/CardTitle';
 import ErrorState from '@/components/common/ErrorState';
+import DotPagination from '@/components/common/DotPagination';
+import FilterChips from '@/components/common/FilterChips';
 import { useApiState } from '@/hooks/useApiState';
 import { apiFetch, getApiErrorMessage } from '@/services/apiClient';
-import { CONTRIBUTION_STATUS_LABEL, fetchApprovedClubs } from '@/services/profile';
+import { CONTRIBUTION_STATUS_LABEL, fetchApprovedClubs, fetchContributions } from '@/services/profile';
 import { openResource } from '@/services/protectedFiles';
 
 type Attributes = { tier: string; role: string; scale: string; result: string; pillarWeights: { pillar: string; weight: number }[] };
@@ -40,8 +42,61 @@ const base = '/api/contributions';
 
 export default function ExperienceScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, view } = useLocalSearchParams<{ id?: string; view?: string }>();
   const insets = useSafeAreaInsets();
+  if (!id && view !== 'new') return <ExperienceList />;
+  return <ExperienceEditor id={id} onBack={() => router.replace('/experience')} top={insets.top} bottom={insets.bottom} />;
+}
+
+const experienceFilters = [{ key: 'all', label: 'Tất cả' },
+  { key: 'SUBMITTED', label: 'Chờ xét duyệt' }, { key: 'APPROVED', label: 'Đã ghi nhận' },
+  { key: 'REVISION_REQUESTED', label: 'Cần bổ sung' }, { key: 'REJECTED', label: 'Không thông qua' },
+  { key: 'REVOKED', label: 'Đã thu hồi' }];
+
+function ExperienceList() {
+  const router = useRouter();
+  const inset = useSafeAreaInsets();
+  const [filter, setFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const { data, loading, error, retry } = useApiState(async () => {
+    const rows = [];
+    for (let index = 1; index <= 1000; index++) {
+      const response = await fetchContributions({ page: index, pageSize: 100, status: filter === 'all' ? null : filter });
+      rows.push(...response.items.filter((item) => !item.legacy && ['EXTERNAL', 'REAL_WORLD'].includes(item.sourceType ?? '')));
+      if (!response.hasMore) return rows;
+    }
+    throw new Error('Danh sách trải nghiệm vượt giới hạn tải.');
+  }, [filter]);
+  const count = Math.ceil((data?.length ?? 0) / 6);
+  const current = Math.max(1, Math.min(count, page));
+  return <ScrollView style={styles.page} contentContainerStyle={{ paddingTop: inset.top + 12, paddingBottom: inset.bottom + 28 }}>
+    <Pressable style={styles.back} onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')}>
+      <Text style={styles.link}>← Hồ sơ</Text>
+    </Pressable>
+    <Card>
+      <CardTitle icon={FileText} title="Trải nghiệm cá nhân" />
+      <Text style={styles.listInfo}>Khai báo cuộc thi, chứng chỉ hoặc trải nghiệm thực hiện bên ngoài ClubHub.</Text>
+      <Pressable accessibilityRole="button" style={styles.back} onPress={() => router.push({ pathname: '/experience', params: { view: 'new' } })}>
+        <Text style={styles.link}>Tạo trải nghiệm tự khai</Text>
+      </Pressable>
+    </Card>
+    <FilterChips filters={experienceFilters} selected={filter} onSelect={(value) => { setFilter(value); setPage(1); }} />
+    {loading ? <ActivityIndicator color="#B43813" /> : error ? <ErrorState title="Chưa tải được trải nghiệm cá nhân" message={error} onRetry={retry} /> : <>
+      {!data?.length && <Card><Text style={styles.listInfo}>Chưa có hồ sơ tự khai phù hợp.</Text></Card>}
+      {data?.slice((current - 1) * 6, current * 6).map((item) => <Card key={item.id}>
+        <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/experience', params: { id: item.id } })}>
+          <Text style={styles.link}>{item.title}</Text>
+          <Text style={styles.listInfo}>{[item.date, CONTRIBUTION_STATUS_LABEL[item.status ?? '']].filter(Boolean).join(' · ')}</Text>
+          {item.rawPoints != null && <Text style={styles.listInfo}>{item.rawPoints} điểm</Text>}
+        </Pressable>
+      </Card>)}
+      <DotPagination page={current} count={count} onChange={setPage} />
+    </>}
+  </ScrollView>;
+}
+
+function ExperienceEditor({ id, onBack, top, bottom }: { id?: string; onBack: () => void; top: number; bottom: number }) {
+  const router = useRouter();
   const { data, loading, error, retry } = useApiState(async () => {
     if (id) {
       const detail = await apiFetch<{ contribution: Contribution }>(`${base}/${encodeURIComponent(id)}`);
@@ -54,9 +109,9 @@ export default function ExperienceScreen() {
     if (!summary.semesterId) throw new Error('Chưa có học kỳ đang hoạt động.');
     return { record: null, semesterId: summary.semesterId, clubs };
   }, [id]);
-  return <ScrollView keyboardShouldPersistTaps="handled" style={styles.page} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }}>
-    <Pressable style={styles.back} onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')}><Text style={styles.link}>← Trải nghiệm cá nhân</Text></Pressable>
-    {loading ? <ActivityIndicator color="#F97316" /> : error ? <ErrorState message={error} onRetry={retry} /> : data && <ExperienceForm key={data.record?.version || data.semesterId} {...data} onSaved={(row) => {
+  return <ScrollView keyboardShouldPersistTaps="handled" style={styles.page} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + 24 }}>
+    <Pressable style={styles.back} onPress={onBack}><Text style={styles.link}>← Trải nghiệm cá nhân</Text></Pressable>
+    {loading ? <ActivityIndicator color="#F97316" /> : error ? <ErrorState title="Chưa tải được hồ sơ trải nghiệm" message={error} onRetry={retry} /> : data && <ExperienceForm key={data.record?.version || data.semesterId} {...data} onSaved={(row) => {
       if (id) retry();
       else router.replace({ pathname: '/experience', params: { id: row.id } });
     }} />}
@@ -134,7 +189,7 @@ function ExperienceForm({ record, semesterId, clubs, onSaved }: {
     finally { lock.current = false; setBusy(false); }
   };
   return <Card>
-    <CardTitle icon={FileText} title={record?.title || 'Tự khai trải nghiệm'} />
+    <CardTitle icon={FileText} title={record?.title || 'Tạo trải nghiệm tự khai'} />
     <Text style={styles.copy}>Học kỳ {semesterId}{record ? ` · ${CONTRIBUTION_STATUS_LABEL[record.status] || record.status}` : ''}</Text>
     {record?.referringClubId && <Text style={styles.copy}>CLB #{record.referringClubId} · {record.clubReviewStatus === 'PENDING' ? 'Chờ CLB kiểm tra' : 'Đã chuyển tiếp hoặc đã có kết quả'} · {CONTRIBUTION_STATUS_LABEL[record.ctsvSubmissionStatus || ''] || record.ctsvSubmissionStatus || 'Chưa gửi CTSV'}</Text>}
     {!record && <>
@@ -153,7 +208,7 @@ function ExperienceForm({ record, semesterId, clubs, onSaved }: {
       {editable && <Pressable disabled={busy} onPress={() => setSavedFiles(savedFiles.filter((value) => value !== id))}><Text style={styles.link}>Bỏ</Text></Pressable>}
     </View>)}
     {files.map(({ asset, key }) => <View key={key} style={styles.fileRow}><Text style={styles.fileName}>{asset.name}</Text><Pressable disabled={busy} onPress={() => setFiles(files.filter((item) => item.key !== key))}><Text style={styles.link}>Bỏ</Text></Pressable></View>)}
-    {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+    {error ? <ErrorState compact message={error} /> : null}
     {editable && <>
       <Pressable disabled={busy} onPress={() => void pick()}><Text style={styles.link}>+ Chọn minh chứng PDF hoặc ảnh</Text></Pressable>
       <Pressable disabled={busy} style={[styles.submit, busy && { opacity: 0.5 }]} onPress={() => void submit()}><Text style={styles.submitText}>{busy ? 'Đang gửi…' : record ? 'Lưu và gửi lại' : 'Gửi xét duyệt'}</Text></Pressable>
@@ -172,6 +227,7 @@ function Options({ label, value, values, select }: { label: string; value: strin
 }
 
 const styles = StyleSheet.create({
+  listInfo: { color: '#465B74', fontSize: 14, lineHeight: 20, marginTop: 6 },
   page: { flex: 1, backgroundColor: '#F4F5FA' }, back: { marginHorizontal: 16 },
   copy: { marginTop: 8, color: '#4B5563', lineHeight: 20 }, link: { paddingVertical: 10, color: '#C2410C', fontWeight: '700' },
   field: { gap: 6, marginTop: 12 }, label: { fontWeight: '600', color: '#374151' },

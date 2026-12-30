@@ -4,6 +4,7 @@ import { Camera, Navigation, X, Zap, ZapOff } from 'lucide-react-native';
 import {
     ActivityIndicator,
     Linking,
+    Platform,
     Pressable,
     StyleSheet,
     Text,
@@ -12,6 +13,7 @@ import {
 } from 'react-native';
 
 import ScanFrame from './ScanFrame';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
 
 type Props = {
     /** Chỉ bật camera khi tab đang được focus */
@@ -32,10 +34,11 @@ export default function ScannerPanel({
     onClose,
     onScan,
 }: Props) {
+    const showError = useErrorNotice();
     const [permission, requestPermission] = useCameraPermissions();
     const { width, height } = useWindowDimensions();
 
-    const panelWidth = width - 32;
+    const panelWidth = Math.min(728, width - 32);
     const panelHeight = Math.min(panelWidth * 1.45, height * 0.58);
     const frameSize = Math.min(panelWidth * 0.62, panelHeight * 0.55);
 
@@ -57,7 +60,7 @@ export default function ScannerPanel({
 
             {/* Thanh trên */}
             <View style={styles.header}>
-                <Pressable style={styles.roundButton} onPress={onClose} hitSlop={8}>
+                <Pressable style={styles.roundButton} onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Đóng trình quét">
                     <X size={18} color="#fff" />
                 </Pressable>
 
@@ -69,13 +72,13 @@ export default function ScannerPanel({
                     </View>
                 </View>
 
-                <Pressable
+                {Platform.OS !== 'web' ? <Pressable
                     style={[styles.roundButton, torch && styles.roundButtonOn]}
                     onPress={onToggleTorch}
                     hitSlop={8}
                     disabled={!granted}>
                     {torch ? <Zap size={18} color="#fff" /> : <ZapOff size={18} color="#fff" />}
-                </Pressable>
+                </Pressable> : <View style={styles.roundButton} />}
             </View>
 
             {/* Khu vực giữa */}
@@ -102,9 +105,10 @@ export default function ScannerPanel({
                         </Text>
                         <Pressable
                             style={styles.permissionButton}
-                            onPress={() =>
-                                permission.canAskAgain ? requestPermission() : Linking.openSettings()
-                            }>
+                            onPress={() => {
+                                const open = permission.canAskAgain ? requestPermission() : Linking.openSettings();
+                                void open.catch(() => showError('Chưa mở được quyền camera', 'Hãy kiểm tra quyền camera của ứng dụng hoặc trình duyệt.'));
+                            }}>
                             <Text style={styles.permissionButtonText}>
                                 {permission.canAskAgain ? 'Cấp quyền camera' : 'Mở cài đặt'}
                             </Text>

@@ -75,6 +75,38 @@ test('a temporary refresh error preserves the session and returns the temporary 
   assert.equal(expired(), 0);
 });
 
+test('a failed connection during refresh leaves the current session in place', async () => {
+  const { client, stored, expired } = fixture((endpoint) => {
+    if (endpoint.endsWith('/refresh')) throw new TypeError('Failed to fetch');
+    return json({}, 401);
+  });
+  await assert.rejects(client.apiFetch('/api/users/me'), {
+    status: 0, code: 'NETWORK_ERROR', message: /Không thể kết nối tới máy chủ/,
+  });
+  assert.equal(stored().user.id, 1);
+  assert.equal(expired(), 0);
+});
+
+test('web and native network errors use the same user-facing message', () => {
+  const client = load('apiClient', {}, () => {});
+  const web = client.getApiErrorMessage(new TypeError('Failed to fetch'));
+  assert.match(web, /Không thể kết nối tới máy chủ/);
+  assert.equal(client.getApiErrorMessage('Network request failed'), web);
+  assert.equal(client.getApiErrorMessage(new TypeError('Load failed')), web);
+  assert.match(client.getApiErrorMessage(new DOMException('Technical details', 'AbortError')), /phản hồi quá lâu/);
+});
+
+test('request timeout and service failure expose actionable text without raw diagnostics', async () => {
+  const client = load('apiClient', {}, (_, { signal }) => new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+  }));
+  await assert.rejects(client.apiFetch('/slow', { auth: false, timeoutMs: 1 }), {
+    status: 0, code: 'REQUEST_TIMEOUT', message: /phản hồi quá lâu/,
+  });
+  assert.match(client.describeApiError(502, null, 'Internal backend address', null), /tạm thời không khả dụng/);
+  assert.match(client.describeApiError(403, 'REGISTRATION_REQUIRED', null, null), /cần đăng ký/);
+});
+
 test('a rejected refresh clears the session and sends the user back to login', async () => {
   const { client, stored, expired } = fixture(() => json({}, 401));
   await assert.rejects(client.apiFetch('/api/users/me'), { status: 401 });

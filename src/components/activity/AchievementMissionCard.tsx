@@ -4,6 +4,7 @@ import Svg, { Circle } from 'react-native-svg';
 import type { Mission } from '@/services/quests';
 import type { ActivityEvent } from '@/types/activity';
 import MissionActivityLinks from '@/components/activity/MissionActivityLinks';
+import RewardPreview from '@/components/common/RewardPreview';
 
 export default function MissionCard({ item, activities }: { item: Mission; activities: ActivityEvent[] }) {
   const tenure = item.kind === 'TENURE';
@@ -48,6 +49,7 @@ export default function MissionCard({ item, activities }: { item: Mission; activ
       <Gift size={17} color={progress} />
       <Text style={styles.reward}>{item.reward.label}</Text>
     </View>
+    <RewardPreview label={item.reward.label} grants={item.reward.grants} />
   </View>;
 }
 

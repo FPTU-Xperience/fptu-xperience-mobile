@@ -15,14 +15,14 @@ export default function UpcomingEventsCard({ events, onPressEvent, onPressAll }:
   return (
     <Card>
       <View style={styles.header}>
-        <Text style={styles.title}>Sự kiện sắp diễn ra</Text>
+        <Text style={styles.title}>Hoạt động sắp diễn ra</Text>
         <Pressable onPress={onPressAll} hitSlop={8}>
           <Text style={styles.all}>Xem tất cả</Text>
         </Pressable>
       </View>
 
       {events.length === 0 ? (
-        <Text style={styles.empty}>Chưa có sự kiện sắp diễn ra</Text>
+        <Text style={styles.empty}>CLB chưa có hoạt động sắp diễn ra.</Text>
       ) : (
         <View style={styles.list}>
           {events.map((e) => (

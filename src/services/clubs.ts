@@ -12,10 +12,11 @@
 // Field API không trả (màu banner, icon, quote…) sinh deterministic ở `uiDerive.ts`.
 
 import { apiFetch, currentSessionGeneration, toQuery } from '@/services/apiClient';
-import { clubImages } from '@/services/publicMedia';
+import { clubImages, publicImageUrl } from '@/services/publicMedia';
 import { decorFor, initialsOf } from '@/services/uiDerive';
 import type { Club, ClubFeed, ClubFilter, ClubFilterKey, ClubIconKind, ClubTag } from '@/types/club';
 import type { ClubDetail, ClubLeader, ClubUpcomingEvent } from '@/types/clubDetail';
+import type { GalleryImage } from '@/components/common/DetailMediaGallery';
 import type {
   ClubCategory as ClubCategoryDto,
   ClubDetail as ClubDetailDto,
@@ -26,6 +27,18 @@ import type {
 } from '@/types/api';
 
 const CAMPUS_FALLBACK = 'FPTU HÀ NỘI - HOLA';
+
+export async function fetchClubImages(clubId: string): Promise<GalleryImage[]> {
+  const path = `/api/activities/editorial/club/${encodeURIComponent(clubId)}`;
+  type File = { id: string; kind: string; mimeType: string; publicUrl?: string; name: string };
+  const data = await apiFetch<{ files?: File[]; inheritedFiles?: File[] }>(path);
+  return [...(data.files ?? []), ...(data.inheritedFiles ?? [])]
+    .filter((file) => file.kind === 'MEDIA' && file.mimeType?.startsWith('image/'))
+    .map((file) => ({
+      url: publicImageUrl(file.publicUrl) || `${path}/files/${encodeURIComponent(file.id)}/download`,
+      title: file.name,
+    }));
+}
 
 // ---------------------------------------------------------------------------
 // Ánh xạ danh mục BE → key của UI
@@ -285,7 +298,7 @@ export async function fetchClubDetail(id: string): Promise<ClubDetail | null> {
     location: dto.locationLabel ?? null,
     aboutHeading: 'Về câu lạc bộ',
     aboutText: dto.description ?? '',
-    hashtags: [],
+    hashtags: (dto.discoveryTags ?? []).map((tag) => tag.label),
     rules: dto.rules?.trim() || '',
     membershipRequirements: dto.membershipRequirements?.trim() || '',
     links: [dto.websiteUrl, dto.socialUrl].filter((url): url is string => typeof url === 'string' && /^https:\/\//i.test(url)),

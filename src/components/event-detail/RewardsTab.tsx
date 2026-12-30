@@ -5,6 +5,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 import Card from '@/components/common/Card';
 import CardTitle from '@/components/common/CardTitle';
 import ErrorState from '@/components/common/ErrorState';
+import ClubRewardCards from '@/components/common/ClubRewardCards';
+import RewardPreview from '@/components/common/RewardPreview';
 import { useApiState, type ApiState } from '@/hooks/useApiState';
 import { campusRewardCondition, fetchActivityCampusRewards } from '@/services/campusRewards';
 import type { ActivityDetail } from '@/types/activityDetail';
@@ -22,18 +24,20 @@ export default function RewardsTab({ activity, contest }: { activity: ActivityDe
     <>
       <Card>
         <CardTitle icon={Gift} title="Phần thưởng của hoạt động" />
-        {(rewards.length > 0 || prizes.length > 0) && <Text style={styles.copy}>Hệ thống tự trao quà khi điều kiện được xác minh và còn suất.</Text>}
+        {(rewards.length > 0 || prizes.length > 0) && <Text style={styles.copy}>Hệ thống tự trao quà khi bạn đạt điều kiện.</Text>}
         {loading && <ActivityIndicator color="#F97316" />}
-        {error && <ErrorState message={error} onRetry={retry} />}
-        {data?.questUnavailable && <ErrorState message="Chưa tải được phần thưởng nhiệm vụ." onRetry={retry} />}
-        {data?.tagUnavailable && <ErrorState message="Chưa tải được quà theo tag." onRetry={retry} />}
-        {contest.error && <ErrorState message="Chưa tải được cấu hình thứ hạng." onRetry={contest.retry} />}
-        {data && !data.questUnavailable && !data.tagUnavailable && contest.data && !rewards.length && !prizes.length &&
+        {error && <ErrorState compact title="Chưa tải được phần thưởng" message={error} onRetry={retry} />}
+        {data?.questUnavailable && <ErrorState compact title="Chưa tải được phần thưởng nhiệm vụ" message="Hãy thử tải lại phần thưởng." onRetry={retry} />}
+        {data?.tagUnavailable && <ErrorState compact title="Chưa tải được quà theo thẻ hoạt động" message="Hãy thử tải lại phần thưởng." onRetry={retry} />}
+        {contest.error && <ErrorState compact title="Chưa tải được quà theo thứ hạng" message={contest.error} onRetry={contest.retry} />}
+        {activity.clubId === 0 && data && !data.questUnavailable && !data.tagUnavailable && !contest.loading && !contest.error && !rewards.length && !prizes.length &&
           <Text style={styles.copy}>Hoạt động này chưa công bố phần thưởng.</Text>}
       </Card>
+      {activity.clubId > 0 && <ClubRewardCards clubId={String(activity.clubId)} activityId={activity.id} />}
       {rewards.map((reward) => (
         <Card key={reward.id}>
           <CardTitle icon={Gift} title={reward.label} />
+          <RewardPreview label={reward.label} grants={reward.grants} />
           {!!reward.description && <Text style={styles.copy}>{reward.description}</Text>}
           <Text style={styles.condition}>{campusRewardCondition(reward)}</Text>
           {reward.owned ? <Text style={styles.copy}>Đã nhận</Text> : reward.remaining != null &&
@@ -46,9 +50,9 @@ export default function RewardsTab({ activity, contest }: { activity: ActivityDe
       ))}
       {prizes.map((prize) => (
         <Card key={`${prize.rewardId}:${prize.fromRank}:${prize.toRank}`}>
-          <CardTitle icon={Gift} title={prize.label || 'Quà Contest của CLB'} />
+          <CardTitle icon={Gift} title={prize.label || 'Quà cuộc thi của CLB'} />
           <Text style={styles.condition}>Đạt hạng {prize.fromRank === prize.toRank ? prize.fromRank : `${prize.fromRank}–${prize.toRank}`}</Text>
-          <Text style={styles.copy}>Trao sau khi Contest chốt kết quả.</Text>
+          <Text style={styles.copy}>Trao sau khi cuộc thi chốt kết quả.</Text>
         </Card>
       ))}
     </>

@@ -14,13 +14,13 @@ import {
 
 import ClubCard from '@/components/explore/ClubCard';
 import ErrorState from '@/components/common/ErrorState';
+import EmptyState from '@/components/common/EmptyState';
 import FilterChips from '@/components/common/FilterChips';
 import InfiniteListFooter from '@/components/common/InfiniteListFooter';
 import ListScreenLayout from '@/components/common/ListScreenLayout';
 import ScreenHeader from '@/components/common/ScreenHeader';
 import SearchBar from '@/components/common/SearchBar';
 import { useInfiniteList } from '@/hooks/useInfiniteList';
-// Nếu getApiErrorMessage nằm ở file khác, sửa lại đường dẫn import này.
 import { getApiErrorMessage } from '@/services/apiClient';
 import { fetchClubs } from '@/services/clubs';
 import type { Club, ClubFilter, ClubFilterKey } from '@/types/club';
@@ -89,7 +89,7 @@ export default function AllClubsScreen() {
       <SearchBar
         value={keyword}
         onChangeText={setKeyword}
-        placeholder="Tìm kiếm câu lạc bộ theo tên, lĩnh vực..."
+        placeholder="Tên câu lạc bộ, mã hoặc lĩnh vực…"
       />
       {meta && <FilterChips filters={meta.filters} selected={filter} onSelect={setFilter} />}
 
@@ -101,11 +101,13 @@ export default function AllClubsScreen() {
           </Text>
         </View>
         <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: recruitingOnly }}
           onPress={() => setRecruitingOnly((v) => !v)}
           style={[styles.toggle, recruitingOnly && styles.toggleActive]}>
           <UserPlus size={13} color={recruitingOnly ? '#C2410C' : '#6B7280'} />
           <Text style={[styles.toggleText, recruitingOnly && styles.toggleTextActive]}>
-            Đang tuyển
+            Đang tuyển thành viên
           </Text>
         </Pressable>
       </View>
@@ -113,11 +115,11 @@ export default function AllClubsScreen() {
   );
 
   const empty = error ? (
-    <ErrorState message={error} onRetry={retry} loading={loading} />
+    <ErrorState title="Chưa tải được danh sách CLB" message={error} onRetry={retry} loading={loading} />
   ) : loading ? (
     <ActivityIndicator color="#F97316" style={styles.loader} />
   ) : (
-    <Text style={styles.empty}>Không tìm thấy câu lạc bộ phù hợp</Text>
+    <EmptyState title="Không tìm thấy câu lạc bộ phù hợp" />
   );
 
   return (
@@ -198,5 +200,4 @@ const styles = StyleSheet.create({
   separator: { height: 22 },
   dim: { opacity: 0.5 },
   loader: { marginTop: 40 },
-  empty: { textAlign: 'center', color: '#9CA3AF', marginTop: 40 },
 });

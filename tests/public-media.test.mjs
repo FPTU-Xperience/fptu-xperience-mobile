@@ -47,18 +47,21 @@ test('activity list, detail and recommendations use the activity cover from thei
   const load = loadServices(async (path) => {
     if (path.startsWith('/api/v2/activities/feed?')) return { items: [activity, { ...activity, id: 18, coverImageUrl: null }], page: 1, totalPages: 1, scopeVersion: 'v1' };
     if (path === '/api/v2/activities/17') return activity;
-    if (path.startsWith('/api/v2/recommendations/activities?')) return { available: true, items: [{ activity }] };
+    if (path === '/api/v2/recommendations/activities?limit=6&scope=PERIOD')
+      return { available: true, items: [{ rank: 1, activity }] };
     if (path === '/api/users/me') return { campusCode: 'HAN' };
     throw new Error(path);
   });
   const { fetchActivities, fetchActivityDetail } = load('activities');
-  const { fetchRecoBase } = load('recommendation');
+  const { fetchRecoBase, fetchRecommendedIds, selectRecoEvents } = load('recommendation');
   const { events } = await fetchActivities();
   assert.equal(events[0].coverImageUrl, banner);
   assert.equal(events[1].coverImageUrl, null);
   assert.equal((await fetchActivityDetail('17')).coverImageUrl, banner);
-  assert.equal((await fetchRecoBase()).events.items[0].coverImageUrl, banner);
-  assert.equal((await fetchRecoBase({ keyword: 'Workshop' })).events.items[0].coverImageUrl, banner);
+  const [base, ranking] = await Promise.all([fetchRecoBase(), fetchRecommendedIds('activities')]);
+  const recommended = selectRecoEvents(base.events.items, ranking, 'all');
+  assert.equal(ranking.join(','), '17');
+  assert.equal(recommended[0].coverImageUrl, banner);
 });
 
 test('club directory and detail preserve the logo and cover', async () => {
@@ -76,29 +79,30 @@ test('club directory and detail preserve the logo and cover', async () => {
   }
 });
 
-test('club recommendations join public media by ID with one directory request and preserve ranking', async () => {
-  for (const directoryAvailable of [true, false]) {
+test('club recommendations order visible directory clubs and preserve public media', async () => {
+  for (const rankingAvailable of [true, false]) {
     let directoryReads = 0;
     const load = loadServices(async (path) => {
       if (path === '/api/clubs?active=true') {
         directoryReads++;
-        if (!directoryAvailable) throw new Error('offline');
-        return [club, { ...club, id: 99 }];
+        return [club, { ...club, id: 99, name: 'A Club', logoUrl: null, coverImageUrl: null }];
       }
-      if (path.startsWith('/api/v2/recommendations/clubs?')) {
-        return { available: true, items: [12, 15].map((id) => ({
-          club: { clubId: id, clubCode: club.code, clubName: club.name, category: 'TECHNOLOGY' },
+      if (path === '/api/v2/recommendations/clubs?limit=6&scope=PERIOD') {
+        if (!rankingAvailable) throw new Error('offline');
+        return { available: true, items: [12, 15].map((id, index) => ({
+          rank: index + 1, club: { clubId: id },
         })) };
       }
       throw new Error(path);
     });
-    const { items } = await load('recommendation').fetchRecoClubsSection({ category: 'all' });
-    assert.equal(Array.from(items, (item) => item.id).join(','), '12,15');
+    const { fetchRecoClubs, fetchRecommendedIds, selectRecoClubsSection } = load('recommendation');
+    const [directory, ranking] = await Promise.all([fetchRecoClubs(), fetchRecommendedIds('clubs')]);
+    const { items } = selectRecoClubsSection(directory, ranking, {});
+    assert.equal(Array.from(items, (item) => item.id).join(','), rankingAvailable ? '15,99' : '99,15');
     assert.equal(directoryReads, 1);
-    assert.equal(items[0].logoUrl, null);
-    assert.equal(items[0].coverImageUrl, null);
-    assert.equal(items[1].logoUrl, directoryAvailable ? logo : null);
-    assert.equal(items[1].coverImageUrl, directoryAvailable ? cover : null);
+    assert.equal(items.find(item => item.id === '99').logoUrl, null);
+    assert.equal(items.find(item => item.id === '15').logoUrl, logo);
+    assert.equal(items.find(item => item.id === '15').coverImageUrl, cover);
   }
 });
 

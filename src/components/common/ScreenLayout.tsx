@@ -32,8 +32,8 @@ export default function ScreenLayout({ title, children, scrollRef }: Props) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F9FAFB' },
+  safe: { flex: 1, backgroundColor: '#F6F8FA' },
   // chừa chỗ cho custom tab bar + nút nổi ở giữa
-  content: { paddingBottom: 140 },
+  content: { paddingBottom: 40, width: '100%', maxWidth: 760, alignSelf: 'center' },
   footerNote: { textAlign: 'center', fontSize: 11, color: '#9CA3AF', marginTop: 28 },
 });

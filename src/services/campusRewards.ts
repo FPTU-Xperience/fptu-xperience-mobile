@@ -1,6 +1,7 @@
 import { apiFetch, toQuery } from '@/services/apiClient';
 import { fetchPublishedSchoolQuests } from '@/services/quests';
 import type { ActivityDetail } from '@/types/activityDetail';
+import type { RewardGrant } from '@/components/common/RewardPreview';
 
 export interface CampusReward {
   id: string;
@@ -17,12 +18,11 @@ export interface CampusReward {
   toRank: number | null;
   remaining: number | null;
   owned: boolean;
-  grants: { cosmeticId: string; label: string }[];
+  grants: ({ cosmeticId: string } & RewardGrant)[];
   questTitle?: string;
 }
 
-export async function fetchActivityCampusRewards(activity: ActivityDetail) {
-  const { id: activityId, semesterId: semester, clubId, organizerCampusCode, discoveryTags, sourceStatus } = activity;
+async function fetchPublishedCampusRewards(semester?: string) {
   const rows: CampusReward[] = [];
   for (let page = 1; page <= 1000; page++) {
     const result = await apiFetch<{ items: CampusReward[]; page: number; totalPages: number }>(
@@ -35,6 +35,22 @@ export async function fetchActivityCampusRewards(activity: ActivityDetail) {
     if (page >= result.totalPages) break;
     if (page === 1000) throw new Error('Danh mục quà vượt giới hạn tải.');
   }
+  return rows;
+}
+
+export async function fetchQuestRewards() {
+  const byQuest = new Map<string, CampusReward[]>();
+  for (const reward of await fetchPublishedCampusRewards()) {
+    if (reward.condition !== 'QUEST_COMPLETED' || !reward.questId) continue;
+    const id = reward.questId.toLowerCase();
+    byQuest.set(id, [...(byQuest.get(id) ?? []), reward]);
+  }
+  return byQuest;
+}
+
+export async function fetchActivityCampusRewards(activity: ActivityDetail) {
+  const { id: activityId, semesterId: semester, clubId, organizerCampusCode, discoveryTags, sourceStatus } = activity;
+  const rows = await fetchPublishedCampusRewards(semester);
   const direct = rows.filter((reward) => String(reward.activityId) === activityId
     && (reward.condition === 'ACTIVITY_ATTENDANCE' || reward.condition === 'CONTEST_RANK'));
   let tagUnavailable = false;

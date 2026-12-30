@@ -12,7 +12,7 @@
 
 import { useRouter } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ErrorState from '@/components/common/ErrorState';
@@ -41,14 +41,6 @@ export default function ProfileEditScreen() {
     return p;
   }, []);
 
-  const handleSaved = () => {
-    // Feed của màn profile đã dùng useApiState(retry) → khi quay về sẽ nạp lại.
-    // Đây chỉ là để reset local state của màn này + thông báo.
-    Alert.alert('Đã lưu', 'Hồ sơ của bạn đã được cập nhật.', [
-      { text: 'Quay lại', onPress: goBack },
-    ]);
-  };
-
   return (
     <View style={styles.root}>
       <SafeAreaView edges={['top']} style={styles.safe}>
@@ -58,14 +50,14 @@ export default function ProfileEditScreen() {
             <Text style={styles.backText}>Quay lại</Text>
           </Pressable>
 
-          <Text style={styles.title}>CHỈNH SỬA HỒ SƠ</Text>
+          <Text accessibilityRole="header" style={styles.title}>Chỉnh sửa hồ sơ</Text>
 
           <View style={styles.side} />
         </View>
       </SafeAreaView>
 
       {hasError && error ? (
-        <ErrorState message={error} onRetry={retry} loading={loading} />
+        <ErrorState title="Chưa tải được thông tin chỉnh sửa hồ sơ" message={error} onRetry={retry} loading={loading} />
       ) : loading || !profile ? (
         <ActivityIndicator color="#F97316" style={styles.loader} />
       ) : (
@@ -73,7 +65,7 @@ export default function ProfileEditScreen() {
           key={profile.version}
           profile={profile}
           campus={user?.campus}
-          onSaved={handleSaved}
+          onSaved={goBack}
           onClose={goBack}
         />
       )}

@@ -1,5 +1,6 @@
 // hooks/useInfiniteList.ts
 import { useCallback, useEffect, useRef, useState, type DependencyList } from 'react';
+import { getApiErrorMessage } from '@/services/apiClient';
 
 export type Cursor = string | number | null;
 
@@ -14,14 +15,9 @@ export interface InfinitePage<T, M = undefined> {
 type Options<T> = {
   /** Dùng để loại bỏ mục trùng khi nối trang */
   keyOf?: (item: T) => string | number;
-  /** Chuyển lỗi thành thông báo hiển thị (vd: getApiErrorMessage). Mặc định lấy error.message. */
+  /** Ghi đè cách hiển thị lỗi nếu danh sách cần thêm ngữ cảnh. */
   getErrorMessage?: (error: unknown) => string;
 };
-
-const DEFAULT_ERROR = 'Đã có lỗi xảy ra. Vui lòng thử lại.';
-
-const defaultToMessage = (e: unknown) =>
-  e instanceof Error && e.message ? e.message : DEFAULT_ERROR;
 
 /**
  * Danh sách cuộn vô hạn.
@@ -51,12 +47,12 @@ export function useInfiniteList<T, M = undefined>(
   // Luôn dùng bản mới nhất của hàm fetch và options mà không làm đổi callback
   const fetchRef = useRef(fetchPage);
   const keyOfRef = useRef(options.keyOf);
-  const toMessageRef = useRef(options.getErrorMessage ?? defaultToMessage);
+  const toMessageRef = useRef(options.getErrorMessage ?? getApiErrorMessage);
 
   useEffect(() => {
     fetchRef.current = fetchPage;
     keyOfRef.current = options.keyOf;
-    toMessageRef.current = options.getErrorMessage ?? defaultToMessage;
+    toMessageRef.current = options.getErrorMessage ?? getApiErrorMessage;
   });
 
   const loadFirst = useCallback(async (isRefresh = false) => {
@@ -102,8 +98,8 @@ export function useInfiniteList<T, M = undefined>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
-  const loadMore = useCallback(async () => {
-    if (loadingMoreRef.current || !hasMore || loading || refreshing || error || moreError) return;
+  const requestMore = useCallback(async (retrying: boolean) => {
+    if (loadingMoreRef.current || !hasMore || loading || refreshing || error || (moreError && !retrying)) return;
 
     const id = requestId.current;
     loadingMoreRef.current = true;
@@ -121,6 +117,7 @@ export function useInfiniteList<T, M = undefined>(
       });
       setNextCursor(page.nextCursor);
       setHasMore(page.nextCursor !== null);
+      setMoreError(null);
     } catch (e) {
       if (id === requestId.current) setMoreError(toMessageRef.current(e));
     } finally {
@@ -134,10 +131,8 @@ export function useInfiniteList<T, M = undefined>(
   const refresh = useCallback(() => loadFirst(true), [loadFirst]);
   const retry = useCallback(() => loadFirst(false), [loadFirst]);
 
-  /** Thử lại khi tải thêm bị lỗi */
-  const retryMore = useCallback(() => {
-    setMoreError(null);
-  }, []);
+  const loadMore = useCallback(() => requestMore(false), [requestMore]);
+  const retryMore = useCallback(() => requestMore(true), [requestMore]);
 
   return {
     items,
