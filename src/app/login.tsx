@@ -1,18 +1,22 @@
 // app/login.tsx
 import { useState } from 'react';
-import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ALLOWED_DOMAINS } from '@/constants/auth';
 import BrandHeader from '@/components/login/BrandHeader';
+import ErrorState from '@/components/common/ErrorState';
 import EmailLoginForm from '@/components/login/EmailLoginForm';
 import HelpNote from '@/components/login/HelpNote';
 import PromoCard from '@/components/login/PromoCard';
 import SsoSection from '@/components/login/SsoSection';
 import { useAuth } from '@/providers/AuthProvider';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
+import { getApiErrorMessage } from '@/services/apiClient';
 
 export default function LoginScreen() {
   const { signIn, signInWithEmail, sessionExpired } = useAuth();
+  const showError = useErrorNotice();
   const [loading, setLoading] = useState(false);
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -30,10 +34,7 @@ export default function LoginScreen() {
       // Thành công => guard của Stack.Protected tự đưa app vào màn chính.
       await signIn();
     } catch (e) {
-      Alert.alert(
-        'Đăng nhập thất bại',
-        e instanceof Error && e.message ? e.message : 'Vui lòng thử lại sau.',
-      );
+      showError('Chưa thể đăng nhập bằng Google', e);
     } finally {
       setLoading(false);
     }
@@ -47,9 +48,7 @@ export default function LoginScreen() {
       // POST /api/auth/email-login → lưu SecureStore. Thành công => guard tự chuyển màn.
       await signInWithEmail(email, password);
     } catch (e) {
-      const message = e instanceof Error && e.message ? e.message : 'Vui lòng thử lại sau.';
-      setEmailError(message);
-      throw e; // để EmailLoginForm hiển thị lỗi ngay trong form
+      setEmailError(getApiErrorMessage(e));
     } finally {
       setEmailLoading(false);
     }
@@ -62,9 +61,7 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}>
         <BrandHeader />
         <PromoCard />
-        {!googleAvailable && sessionExpired && <Text accessibilityRole="alert" style={styles.expired}>
-          Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.
-        </Text>}
+        {!googleAvailable && sessionExpired && <ErrorState compact message="Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." />}
         <EmailLoginForm
           onSubmit={handleEmail}
           loading={emailLoading}
@@ -111,5 +108,4 @@ const styles = StyleSheet.create({
   footer: { alignItems: 'center', marginTop: 20 },
   footerText: { fontSize: 11, color: '#9CA3AF' },
   footerBrand: { fontWeight: '800', color: '#6B7280' },
-  expired: { padding: 12, backgroundColor: '#FFF1E6', color: '#9A3412', borderRadius: 12 },
 });

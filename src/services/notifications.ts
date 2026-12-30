@@ -36,7 +36,7 @@ export function openNotification(navigation: typeof router, path?: string | null
   else if (target?.kind === 'club') navigation.push({ pathname: '/club/[id]', params: { id: target.id } });
   else if (target?.kind === 'applications') navigation.navigate('/my-clubs');
   else if (target?.kind === 'experience') navigation.navigate('/experience');
-  else if (allowWeb && target?.kind === 'web') openClubHub(target.path);
+  else if (allowWeb && target?.kind === 'web') return openClubHub(target.path);
   else navigation.navigate('/notifications');
 }
 

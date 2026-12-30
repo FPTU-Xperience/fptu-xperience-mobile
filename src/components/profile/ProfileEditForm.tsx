@@ -27,6 +27,8 @@ import {
   View,
 } from 'react-native';
 import { Check, Lock } from 'lucide-react-native';
+import ErrorState from '@/components/common/ErrorState';
+import { getApiErrorMessage } from '@/services/apiClient';
 
 import { MAJORS, patchSelfProfile, type SelfProfilePatch } from '@/services/profile';
 import type { SelfProfileResponse } from '@/types/api';
@@ -269,7 +271,7 @@ export default function ProfileEditForm({ profile, campus, onSaved, onClose }: P
     try {
       patch = buildPatch();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Dữ liệu không hợp lệ.');
+      setError(getApiErrorMessage(err));
       return;
     }
     setSaving(true);
@@ -283,7 +285,7 @@ export default function ProfileEditForm({ profile, campus, onSaved, onClose }: P
       onSaved();
     } catch (err) {
       // Lỗi → hiện error, GIỮ draft (không reset).
-      setError(err instanceof Error ? err.message : 'Không lưu được. Vui lòng thử lại.');
+      setError(getApiErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -472,11 +474,7 @@ export default function ProfileEditForm({ profile, campus, onSaved, onClose }: P
           </>
         )}
 
-        {error ? (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        ) : null}
+        {error ? <ErrorState compact title="Chưa lưu được hồ sơ" message={error} /> : null}
       </ScrollView>
 
       {/* Footer: Hủy / Lưu */}
@@ -666,13 +664,6 @@ const styles = StyleSheet.create({
   chipTextSelected: { color: '#fff', fontWeight: '800' },
   chipTextDisabled: { color: '#9CA3AF' },
 
-  errorBox: {
-    marginTop: 8,
-    backgroundColor: '#FEF2F2',
-    padding: 11,
-    borderRadius: 10,
-  },
-  errorText: { fontSize: 12, lineHeight: 18, color: '#DC2626' },
 
   footer: {
     flexDirection: 'row',

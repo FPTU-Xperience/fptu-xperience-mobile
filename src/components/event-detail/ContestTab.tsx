@@ -1,5 +1,6 @@
 import { ArrowUpRight, Trophy } from 'lucide-react-native';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
 
 import Card from '@/components/common/Card';
 import CardTitle from '@/components/common/CardTitle';
@@ -10,6 +11,7 @@ export { fetchContest };
 export type { ActivityContest };
 
 export default function ContestTab({ contest }: { contest: ActivityContest }) {
+  const showError = useErrorNotice();
   const submissionUrl = contest.canSubmitEntry ? publicImageUrl(contest.submissionUrl) : null;
   return (
     <Card>
@@ -19,7 +21,7 @@ export default function ContestTab({ contest }: { contest: ActivityContest }) {
       <Text style={styles.meta}>Công việc đã xác minh +{contest.verifiedActionPoints ?? 0} · Điểm chấm tối đa {contest.maxJudgePoints ?? 0}
         {contest.requiresAttendance !== false && (contest.attendancePoints ?? 0) > 0 ? ` · Điểm danh +${contest.attendancePoints}` : ''}</Text>
       {submissionUrl && <Pressable accessibilityRole="link" style={styles.submit}
-        onPress={() => void Linking.openURL(submissionUrl).catch(() => Alert.alert('Không thể mở trang nộp bài'))}>
+        onPress={() => void Linking.openURL(submissionUrl).catch(() => showError('Chưa mở được trang nộp bài', 'Hãy thử lại.'))}>
         <Text style={styles.name}>Nộp bài thi</Text><ArrowUpRight size={17} color="#B43813" />
       </Pressable>}
       {!contest.standings?.length && <Text style={styles.meta}>Chưa có kết quả xếp hạng.</Text>}

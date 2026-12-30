@@ -131,7 +131,7 @@ export default function ScheduleScreen() {
       }
       ListEmptyComponent={
         error ? (
-          <ErrorState message={error} onRetry={retry} loading={loading} />
+          <ErrorState title="Chưa tải được lịch trình" message={error} onRetry={retry} loading={loading} />
         ) : loading ? (
           <ActivityIndicator color="#F97316" style={styles.loader} />
         ) : (
@@ -164,7 +164,7 @@ export default function ScheduleScreen() {
     <ScrollView contentContainerStyle={styles.content}>
       <SectionHeader title="ĐANG DIỄN RA" right={feed?.sourceErrors?.live || error ? undefined : `${liveCount} sự kiện`} />
       {error || feed?.sourceErrors?.live ? (
-        <ErrorState message={error || feed?.sourceErrors?.live || ''} onRetry={retry} loading={loading} />
+        <ErrorState title="Chưa tải được hoạt động đang diễn ra" message={error || feed?.sourceErrors?.live || ''} onRetry={retry} loading={loading} />
       ) : loading ? <ActivityIndicator color="#F97316" style={styles.loader} /> : liveCount > 0 ? (
         <View style={styles.list}>
           {(feed?.live ?? []).map((e) => (
@@ -181,7 +181,7 @@ export default function ScheduleScreen() {
     <ScrollView contentContainerStyle={styles.content}>
       <SectionHeader title="HOẠT ĐỘNG ĐÃ THAM GIA" right={feed?.sourceErrors?.attended || error ? undefined : `${attendedCount} sự kiện`} />
       {error || feed?.sourceErrors?.attended ? (
-        <ErrorState message={error || feed?.sourceErrors?.attended || ''} onRetry={retry} loading={loading} />
+        <ErrorState title="Chưa tải được hoạt động đã tham gia" message={error || feed?.sourceErrors?.attended || ''} onRetry={retry} loading={loading} />
       ) : loading ? <ActivityIndicator color="#F97316" style={styles.loader} /> : attendedCount > 0 ? (
         <View style={styles.list}>
           {(feed?.attended ?? []).map((e) => (

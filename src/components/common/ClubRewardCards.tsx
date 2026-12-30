@@ -23,7 +23,9 @@ export default function ClubRewardCards({ clubId, activityId }: { clubId: string
     const { items } = await apiFetch<{ items: Tenure[] }>(`${path}/tenure`);
     return items;
   }, [clubId, activityId]);
-  if (result.error) return <ErrorState message={result.error} onRetry={result.retry} />;
+  if (result.error) return <ErrorState
+    title={activityId ? 'Chưa tải được quà của hoạt động' : 'Chưa tải được quà thâm niên'}
+    message={result.error} onRetry={result.retry} />;
   if (activityId && result.data?.length === 0) return null;
   return <Card>
     <Text style={styles.heading}>{activityId ? 'Quà từ CLB' : 'Quà thâm niên'}</Text>

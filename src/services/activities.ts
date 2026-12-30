@@ -202,12 +202,6 @@ export async function fetchActivityDetail(id: string): Promise<ActivityDetail | 
     },
     assignmentsNote: '',
     assignments: [],
-    attendance: {
-      count: 0,
-      emptyText: 'Bạn chưa có lượt điểm danh trong hoạt động này.',
-      sessionHint: 'Nguồn phiên chỉ dành cho người đã đăng ký và còn đủ điều kiện tham gia.',
-      items: [],
-    },
     documents: [],
     media: [],
     // Trạng thái đăng ký hiện tại của user (endpoint detail trả sẵn theo
@@ -254,14 +248,7 @@ export async function fetchActivityResources(
 /** GET /api/activities/{id}/my-attendance → thông tin điểm danh của tôi. */
 export async function fetchMyAttendance(id: string): Promise<AttendanceInfo> {
   const activityId = Number(id);
-  if (!Number.isFinite(activityId)) {
-    return {
-      count: 0,
-      emptyText: 'Bạn chưa có lượt điểm danh trong hoạt động này.',
-      sessionHint: 'Nguồn phiên chỉ dành cho người đã đăng ký và còn đủ điều kiện tham gia.',
-      items: [],
-    };
-  }
+  if (!Number.isSafeInteger(activityId) || activityId <= 0) throw new Error('Hoạt động không hợp lệ.');
 
   const page = await apiFetch<MyAttendancePage>(
     `/api/activities/${activityId}/my-attendance?page=1&pageSize=50`,
@@ -275,17 +262,7 @@ export async function fetchMyAttendance(id: string): Promise<AttendanceInfo> {
     status: item.status,
     verificationStatus: item.verificationStatus,
   }));
-  const count = page.total ?? items.length;
-
-  return {
-    count,
-    emptyText:
-      count > 0
-        ? 'Danh sách lượt điểm danh của bạn trong hoạt động này.'
-        : 'Bạn chưa có lượt điểm danh trong hoạt động này.',
-    sessionHint: 'Nguồn phiên chỉ dành cho người đã đăng ký và còn đủ điều kiện tham gia.',
-    items,
-  };
+  return { count: page.total ?? items.length, items };
 }
 
 /**

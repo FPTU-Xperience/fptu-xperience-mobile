@@ -1,32 +1,24 @@
 // components/event-detail/ResourceTabs.tsx
 import { ExternalLink, FileText, ImageIcon, Play } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View, Alert } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Card from '@/components/common/Card';
-import { getApiErrorMessage } from '@/services/apiClient';
+import ErrorState from '@/components/common/ErrorState';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
 import { openResource } from '@/services/protectedFiles';
 import type { DocumentItem, MediaItem } from '@/types/activityDetail';
 
 import EmptyBlock from './EmptyBlock';
 
-async function openItem(item: DocumentItem | MediaItem) {
+async function openItem(item: DocumentItem | MediaItem, showError: (title: string, issue: unknown) => void) {
   const title = 'name' in item ? item.name : item.title;
   try { await openResource(item.url, title, item.fileName, item.mimeType); }
-  catch (issue) { Alert.alert('Không thể mở tài nguyên', getApiErrorMessage(issue)); }
+  catch (issue) { showError('Chưa mở được tệp hoặc liên kết', issue); }
 }
 
-export function DocumentsTab({ items, error }: { items: DocumentItem[]; error?: string | null }) {
-  if (error) {
-    return (
-      <View style={styles.empty}>
-        <EmptyBlock
-          icon={FileText}
-          title="Không tải được tài liệu"
-          description={error}
-        />
-      </View>
-    );
-  }
+export function DocumentsTab({ items, error, onRetry }: { items: DocumentItem[]; error?: string | null; onRetry: () => void }) {
+  const showError = useErrorNotice();
+  if (error) return <View style={styles.empty}><ErrorState title="Chưa tải được tài liệu" message={error} onRetry={onRetry} /></View>;
 
   if (items.length === 0) {
     return (
@@ -47,7 +39,7 @@ export function DocumentsTab({ items, error }: { items: DocumentItem[]; error?: 
           <Pressable
             key={d.id}
             style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-            onPress={() => void openItem(d)}
+            onPress={() => void openItem(d, showError)}
             accessibilityRole="link"
             accessibilityLabel={`Mở tài liệu ${d.name}`}>
             <View style={styles.iconBox}>
@@ -69,8 +61,9 @@ export function DocumentsTab({ items, error }: { items: DocumentItem[]; error?: 
   );
 }
 
-export function MediaTab({ items, error }: { items: MediaItem[]; error?: string | null }) {
-  if (error) return <EmptyBlock icon={ImageIcon} title="Không tải được media" description={error} />;
+export function MediaTab({ items, error, onRetry }: { items: MediaItem[]; error?: string | null; onRetry: () => void }) {
+  const showError = useErrorNotice();
+  if (error) return <View style={styles.empty}><ErrorState title="Chưa tải được ảnh và video" message={error} onRetry={onRetry} /></View>;
   if (items.length === 0) {
     return (
       <View style={styles.empty}>
@@ -87,7 +80,7 @@ export function MediaTab({ items, error }: { items: MediaItem[]; error?: string 
     <Card>
       <View style={styles.grid}>
         {items.map((m) => (
-          <Pressable key={m.id} style={styles.tile} accessibilityRole="button" accessibilityLabel={`Mở ${m.title}`} onPress={() => void openItem(m)}>
+          <Pressable key={m.id} style={styles.tile} accessibilityRole="button" accessibilityLabel={`Mở ${m.title}`} onPress={() => void openItem(m, showError)}>
             {m.kind === 'video' ? (
               <Play size={22} color="#6B7280" />
             ) : (

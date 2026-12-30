@@ -1,6 +1,7 @@
 // components/login/SsoSection.tsx
-import { Lock, ShieldCheck, TriangleAlert } from 'lucide-react-native';
+import { Lock, ShieldCheck } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import ErrorState from '@/components/common/ErrorState';
 
 type Props = {
   domains: string[];
@@ -23,14 +24,7 @@ export default function SsoSection({ domains, loading, sessionExpired, onPressGo
         Vui lòng sử dụng địa chỉ email Google do trường cấp
       </Text>
 
-      {sessionExpired && (
-        <View style={styles.expired}>
-          <TriangleAlert size={16} color="#C2410C" />
-          <Text style={styles.expiredText}>
-            Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.
-          </Text>
-        </View>
-      )}
+      {sessionExpired && <ErrorState compact message="Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." />}
 
       <View style={styles.domains}>
         {domains.map((d, i) => (
@@ -93,17 +87,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
 
-  expired: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    alignSelf: 'stretch',
-    marginTop: 16,
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: '#FFEDE0',
-  },
-  expiredText: { flex: 1, fontSize: 12.5, lineHeight: 18, color: '#9A3412', fontWeight: '600' },
 
   domains: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 16 },
   domainRow: { flexDirection: 'row', alignItems: 'center' },

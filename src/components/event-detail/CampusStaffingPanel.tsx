@@ -61,7 +61,8 @@ export default function CampusStaffingPanel({ activityId, mode, staffing }: {
     }
   };
 
-  if (error) return <ErrorState message={error} onRetry={retry} loading={loading} />;
+  if (error) return <ErrorState title={mode === 'assignments' ? 'Chưa tải được phân công' : 'Chưa tải được thông tin tuyển nhân sự'}
+    message={error} onRetry={retry} loading={loading} />;
   if (loading || !data) return <ActivityIndicator color="#C2410C" style={styles.loader} />;
   if (mode === 'assignments') return <Card>
     <Text style={styles.heading}>Phân công của tôi</Text>
@@ -76,7 +77,7 @@ export default function CampusStaffingPanel({ activityId, mode, staffing }: {
     <Text style={styles.heading}>{data.title || 'Tuyển nhân sự'}</Text>
     {data.description ? <Text style={styles.copy}>{data.description}</Text> : null}
     {data.status === 'CLOSED' ? <Text style={styles.copy}>Đợt tuyển đã đóng.</Text> : null}
-    {issue && <Text accessibilityRole="alert" style={styles.error}>{issue}</Text>}
+    {issue && <ErrorState compact title="Chưa gửi được đơn ứng tuyển" message={issue} />}
     {!data.positions.length && <Text style={styles.copy}>Chưa có vị trí đang tuyển.</Text>}
     {data.positions.map((position) => {
       const application = data.applications.find((row) => row.positionId === position.id);

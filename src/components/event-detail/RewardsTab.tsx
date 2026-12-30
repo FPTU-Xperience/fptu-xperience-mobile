@@ -26,11 +26,11 @@ export default function RewardsTab({ activity, contest }: { activity: ActivityDe
         <CardTitle icon={Gift} title="Phần thưởng của hoạt động" />
         {(rewards.length > 0 || prizes.length > 0) && <Text style={styles.copy}>Hệ thống tự trao quà khi bạn đạt điều kiện.</Text>}
         {loading && <ActivityIndicator color="#F97316" />}
-        {error && <ErrorState message={error} onRetry={retry} />}
-        {data?.questUnavailable && <ErrorState message="Chưa tải được phần thưởng nhiệm vụ." onRetry={retry} />}
-        {data?.tagUnavailable && <ErrorState message="Chưa tải được quà theo tag." onRetry={retry} />}
-        {contest.error && <ErrorState message="Chưa tải được cấu hình thứ hạng." onRetry={contest.retry} />}
-        {activity.clubId === 0 && data && !data.questUnavailable && !data.tagUnavailable && !contest.loading && !rewards.length && !prizes.length &&
+        {error && <ErrorState compact title="Chưa tải được phần thưởng" message={error} onRetry={retry} />}
+        {data?.questUnavailable && <ErrorState compact title="Chưa tải được phần thưởng nhiệm vụ" message="Hãy thử tải lại phần thưởng." onRetry={retry} />}
+        {data?.tagUnavailable && <ErrorState compact title="Chưa tải được quà theo thẻ hoạt động" message="Hãy thử tải lại phần thưởng." onRetry={retry} />}
+        {contest.error && <ErrorState compact title="Chưa tải được quà theo thứ hạng" message={contest.error} onRetry={contest.retry} />}
+        {activity.clubId === 0 && data && !data.questUnavailable && !data.tagUnavailable && !contest.loading && !contest.error && !rewards.length && !prizes.length &&
           <Text style={styles.copy}>Hoạt động này chưa công bố phần thưởng.</Text>}
       </Card>
       {activity.clubId > 0 && <ClubRewardCards clubId={String(activity.clubId)} activityId={activity.id} />}

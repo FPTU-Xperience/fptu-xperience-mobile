@@ -29,6 +29,7 @@ import ClubContestList from '@/components/club-detail/ClubContestList';
 import DetailTabs from '@/components/event-detail/DetailTabs';
 import { useApiState } from '@/hooks/useApiState';
 import { useAuth } from '@/providers/AuthProvider';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
 import { fetchClubDetail, fetchClubImages } from '@/services/clubs';
 import { shareClubHub } from '@/services/clubHubLinks';
 import { fetchMyClubMemberships } from '@/services/myClubs';
@@ -46,6 +47,7 @@ const tabs = [
 type ClubTab = (typeof tabs)[number]['key'];
 
 export default function ClubDetailScreen() {
+  const showError = useErrorNotice();
   const router = useRouter();
   const { id, tab: requestedTab } = useLocalSearchParams<{ id: string; tab?: string }>();
   const clubId = String(id ?? '');
@@ -111,7 +113,7 @@ export default function ClubDetailScreen() {
 
   const handleShare = () => {
     if (!club) return;
-    shareClubHub('club', clubId, club.name);
+    void shareClubHub('club', clubId, club.name).catch(() => showError('Chưa chia sẻ được CLB', 'Hãy thử lại.'));
   };
 
   /** Mở form gia nhập (quyết định scope #1) thay vì nộp 1 chạm. */
@@ -139,7 +141,7 @@ export default function ClubDetailScreen() {
 
       {hasError && error ? (
         <View style={styles.center}>
-          <ErrorState message={error} onRetry={retry} loading={loading} />
+          <ErrorState title="Chưa tải được thông tin CLB" message={error} onRetry={retry} loading={loading} />
         </View>
       ) : loading && !club ? (
         <ActivityIndicator color="#F97316" style={styles.center} />
@@ -166,7 +168,7 @@ export default function ClubDetailScreen() {
             {(tab === 'overview' || tab === 'about') && <AboutCard heading="Giới thiệu CLB" text={club.aboutText || 'CLB chưa cập nhật phần giới thiệu.'} hashtags={club.hashtags} />}
             {tab === 'about' && <>
               <MediaThumbnails images={images} onOpen={setSelectedImage} />
-              {media.error && <ErrorState message="Không tải được toàn bộ thư viện media." onRetry={media.retry} />}
+              {media.error && <ErrorState title="Chưa tải được thư viện ảnh của CLB" message={media.error} onRetry={media.retry} />}
             </>}
             {tab === 'membership' && <>
               <AboutCard heading="Điều kiện tham gia" text={club.membershipRequirements || 'CLB chưa công bố điều kiện tuyển thành viên.'} hashtags={[]} />
@@ -174,7 +176,8 @@ export default function ClubDetailScreen() {
             </>}
             {tab === 'contact' && <>
               <MeetCard info={club.meet} />
-              {club.links.length > 0 && <Card>{club.links.map((url) => <Text key={url} style={styles.link} accessibilityRole="link" onPress={() => void Linking.openURL(url).catch(() => Alert.alert('Không mở được liên kết'))}>{url}</Text>)}</Card>}
+              {club.links.length > 0 && <Card>{club.links.map((url) => <Text key={url} style={styles.link} accessibilityRole="link"
+                onPress={() => void Linking.openURL(url).catch(() => showError('Chưa mở được liên kết', 'Hãy thử lại.'))}>{url}</Text>)}</Card>}
             </>}
             {(tab === 'overview' || tab === 'activities') && <UpcomingEventsCard
               events={club.upcomingEvents}

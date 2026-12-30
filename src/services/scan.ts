@@ -45,13 +45,30 @@ export interface OpenSession { id: number; mode: 'ONLINE' | 'ONSITE'; closesAt: 
 
 export function attendanceError(error: unknown) {
   if (error instanceof ApiError) {
-    if (error.status === 403) return 'Không có thẩm quyền điểm danh cho hoạt động này.';
     if (error.code === 'REGISTRATION_REQUIRED') return 'Bạn chưa đăng ký tham gia hoạt động này.';
     if (error.code === 'ATTENDANCE_CODE_USED') return 'Mã đã được sử dụng hoặc sinh viên đã điểm danh.';
     if (error.code === 'INVALID_ATTENDANCE_CHALLENGE') return 'QR không hợp lệ hoặc đã hết hạn.';
     if (error.code === 'ATTENDANCE_CLOSED') return 'Phiên điểm danh chưa mở hoặc đã kết thúc.';
+    if (error.status === 403) return 'Bạn không có quyền điểm danh cho hoạt động này.';
   }
   return getApiErrorMessage(error);
+}
+
+export function sessionListError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === 'NETWORK_ERROR' || error.code === 'REQUEST_TIMEOUT') return getApiErrorMessage(error);
+    if (error.code === 'REGISTRATION_REQUIRED') return 'Bạn cần đăng ký hoạt động để xem lịch điểm danh.';
+    if (error.code === 'SOURCE_AUTHORITY_UNAVAILABLE')
+      return 'Hệ thống chưa kiểm tra được quyền xem lịch điểm danh. Vui lòng thử lại sau.';
+    if (error.code === 'SOURCE_SNAPSHOT_UNAVAILABLE')
+      return 'Dữ liệu điểm danh của phiên chưa sẵn sàng. Liên hệ ban tổ chức nếu tải lại vẫn gặp lỗi.';
+    if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để xem lịch điểm danh.';
+    if (error.status === 403)
+      return 'Tài khoản của bạn hiện không có quyền xem lịch điểm danh của hoạt động này. Hãy liên hệ ban tổ chức nếu cần kiểm tra.';
+    if (error.status === 404)
+      return 'Lịch điểm danh của hoạt động này hiện không khả dụng. Hãy tải lại trang hoạt động để kiểm tra.';
+  }
+  return 'Chưa tải được lịch điểm danh. Hãy thử lại.';
 }
 
 export async function resolvePersonal(id: number, code: string) {

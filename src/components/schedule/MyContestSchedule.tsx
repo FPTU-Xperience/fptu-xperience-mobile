@@ -14,7 +14,7 @@ export default function MyContestSchedule({ userId }: { userId: string }) {
     <Card>
       <View style={styles.row}><Trophy size={18} color="#B43813" /><Text style={styles.heading}>Cuộc thi đã tham gia</Text></View>
       {loading ? <ActivityIndicator color="#B43813" style={styles.loader} />
-        : error || data?.failed ? <ErrorState message={error ?? 'Một số cuộc thi chưa tải được kết quả.'} onRetry={retry} />
+        : error || data?.failed ? <ErrorState title="Chưa tải được thứ hạng cuộc thi" message={error ?? 'Một số cuộc thi chưa tải được kết quả.'} onRetry={retry} />
         : !data?.contests.length ? <Text style={styles.copy}>Bạn chưa tham gia cuộc thi nào có bảng xếp hạng.</Text>
         : <Pressable accessibilityRole="button" onPress={retry} style={styles.refresh}><Text style={styles.link}>Cập nhật thứ hạng</Text></Pressable>}
     </Card>

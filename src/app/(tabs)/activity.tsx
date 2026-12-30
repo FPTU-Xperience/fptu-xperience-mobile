@@ -14,6 +14,8 @@ import {
 import EventCard from '@/components/activity/EventCard';
 import AchievementMissionPanel from '@/components/activity/AchievementMissionPanel';
 import ErrorState from '@/components/common/ErrorState';
+import EmptyState from '@/components/common/EmptyState';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
 import FilterChips from '@/components/common/FilterChips';
 import InfiniteListFooter from '@/components/common/InfiniteListFooter';
 import ListScreenLayout from '@/components/common/ListScreenLayout';
@@ -59,6 +61,7 @@ export default function ActivityScreen() {
 }
 
 function ActivityDirectory({ clubId, clubName, recruitmentOnly }: { clubId?: number; clubName?: string; recruitmentOnly: boolean }) {
+  const showError = useErrorNotice();
   const router = useRouter();
   const [keyword, setKeyword] = useState('');
   const [filter, setFilter] = useState<FilterKey>('all');
@@ -193,9 +196,10 @@ function ActivityDirectory({ clubId, clubName, recruitmentOnly }: { clubId?: num
           return next;
         });
       }
-      Alert.alert(result.success ? 'Đăng ký thành công' : 'Đăng ký thất bại', result.message);
+      if (result.success) Alert.alert('Đăng ký thành công', result.message);
+      else showError('Chưa thể đăng ký hoạt động', result.message);
     } catch (err) {
-      Alert.alert('Đăng ký thất bại', getApiErrorMessage(err));
+      showError('Chưa thể đăng ký hoạt động', err);
     } finally {
       setRegistrationLoadingId(null);
     }
@@ -213,9 +217,10 @@ function ActivityDirectory({ clubId, clubName, recruitmentOnly }: { clubId?: num
         }));
         await loadRegistrationStatus();
       }
-      Alert.alert(result.success ? 'Đã hủy đăng ký' : 'Hủy đăng ký thất bại', result.message);
+      if (result.success) Alert.alert('Đã hủy đăng ký', result.message);
+      else showError('Chưa thể hủy đăng ký', result.message);
     } catch (err) {
-      Alert.alert('Hủy đăng ký thất bại', getApiErrorMessage(err));
+      showError('Chưa thể hủy đăng ký', err);
     } finally {
       setRegistrationLoadingId(null);
     }
@@ -250,11 +255,12 @@ function ActivityDirectory({ clubId, clubName, recruitmentOnly }: { clubId?: num
   );
 
   const empty = error ? (
-    <ErrorState message={error} onRetry={retry} loading={loading} />
+    <ErrorState title={recruitmentOnly ? 'Chưa tải được đợt tuyển nhân sự' : 'Chưa tải được hoạt động'}
+      message={error} onRetry={retry} loading={loading} />
   ) : loading ? (
     <ActivityIndicator color="#F97316" style={styles.loader} />
   ) : (
-    <Text style={styles.empty}>{recruitmentOnly ? 'Chưa có hoạt động đang tuyển phù hợp' : 'Không tìm thấy hoạt động phù hợp'}</Text>
+    <EmptyState title={recruitmentOnly ? 'Chưa có hoạt động đang tuyển phù hợp' : 'Không tìm thấy hoạt động phù hợp'} />
   );
 
   return (

@@ -7,7 +7,8 @@ import Card from '@/components/common/Card';
 import CardTitle from '@/components/common/CardTitle';
 import ErrorState from '@/components/common/ErrorState';
 import { useApiState } from '@/hooks/useApiState';
-import { apiFetch, getApiErrorMessage } from '@/services/apiClient';
+import { apiFetch } from '@/services/apiClient';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
 
 interface Assignment {
   id: string; displayName: string; actionName: string; assignmentKind: string; actionRuleId: number;
@@ -30,6 +31,7 @@ const blank = { occurrenceKey: '', occurrenceLabel: '', evidence: '', resourceId
 const role = (kind: string) => kind === 'HOST' ? 'Host' : 'Staff';
 
 export default function StaffingTab({ activityId, mode }: { activityId: string; mode: 'recruitment' | 'assignments' }) {
+  const showError = useErrorNotice();
   const base = `/api/activities/${encodeURIComponent(activityId)}`;
   const { data, loading, error, retry } = useApiState(() => apiFetch<Staffing>(`${base}/staffing`), [activityId]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -50,7 +52,7 @@ export default function StaffingTab({ activityId, mode }: { activityId: string; 
       retry();
       Alert.alert('Đã gửi', 'Yêu cầu đang chờ người có quyền duyệt.');
     } catch (issue) {
-      Alert.alert('Chưa thể gửi', getApiErrorMessage(issue));
+      showError('Chưa gửi được đơn ứng tuyển', issue);
       retry();
     } finally {
       lock.current = false;
@@ -58,7 +60,8 @@ export default function StaffingTab({ activityId, mode }: { activityId: string; 
     }
   };
   if (loading) return <ActivityIndicator color="#F97316" />;
-  if (error) return <ErrorState message={error} onRetry={retry} />;
+  if (error) return <ErrorState title={mode === 'assignments' ? 'Chưa tải được phân công' : 'Chưa tải được thông tin tuyển nhân sự'}
+    message={error} onRetry={retry} />;
   const recruitment = data?.recruitment;
   const assignments = data?.assignments.filter((row) => row.status !== 'REMOVED') ?? [];
   const others = data?.publicAssignments.filter((item) => !assignments.some((row) => row.id === item.id)) ?? [];

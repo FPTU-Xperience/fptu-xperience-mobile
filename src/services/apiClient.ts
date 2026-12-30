@@ -108,6 +108,18 @@ export interface ApiResponse<T> {
   data: T | null;
 }
 
+const NETWORK_MESSAGE = 'Không thể kết nối tới máy chủ. Kiểm tra kết nối mạng rồi thử lại.';
+const TIMEOUT_MESSAGE = 'Máy chủ phản hồi quá lâu. Hãy thử lại.';
+const NETWORK_ERROR = /failed to fetch|fetch failed|network request failed|network\s*error|load failed|internet connection.*offline|err_(?:internet_disconnected|network_changed|connection_(?:refused|reset))/i;
+const UNEXPECTED_ERROR = 'Đã có lỗi xảy ra. Hãy thử lại.';
+
+function errorText(error: unknown): string {
+  if (typeof error === 'string') return error.trim();
+  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string')
+    return error.message.trim();
+  return '';
+}
+
 async function doFetch(
   path: string,
   opts: ApiFetchOptions,
@@ -171,6 +183,10 @@ async function doFetch(
         typeof body.message === 'string' ? body.message : typeof body.title === 'string' ? body.title : null;
     }
     return { ok: false, status: res.status, data: { message: serverMessage, code, errors, status: res.status } };
+  } catch (error) {
+    if (controller.signal.aborted) throw new ApiError(TIMEOUT_MESSAGE, 0, 'REQUEST_TIMEOUT', null);
+    if (NETWORK_ERROR.test(errorText(error))) throw new ApiError(NETWORK_MESSAGE, 0, 'NETWORK_ERROR', null);
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -222,7 +238,7 @@ export async function apiFetch<T>(path: string, opts: ApiFetchOptions = {}): Pro
       errors?: Record<string, string[]> | null;
       status?: number;
     };
-    const status = errBody?.status ?? 0;
+    const status = result.status;
     const code = errBody?.code ?? null;
     // 401 mà KHÔNG refresh được (thiếu refresh token / refresh bị từ chối) →
     // phiên hết hạn thật → đưa user về màn login.
@@ -260,12 +276,14 @@ export function toQuery(params: Record<string, string | number | boolean | null 
 // ---------------------------------------------------------------------------
 
 const API_ERROR_MESSAGES: Record<string, string> = {
+  NETWORK_ERROR: NETWORK_MESSAGE,
+  REQUEST_TIMEOUT: TIMEOUT_MESSAGE,
   // Auth / session
   // BE trả code lowercase cho endpoint đăng nhập
   // (src/Services/AuthService/Endpoints/EmailLoginEndpoints.cs → "invalid_credentials").
   // Tra cứu bảng này KHÔNG phân biệt hoa thường → key viết hoa vẫn khớp.
   INVALID_CREDENTIALS: 'Email hoặc mật khẩu không đúng, hoặc tài khoản không được phép đăng nhập.',
-  UNAUTHORIZED: 'Phiên đăng nhập không hợp lệ. Vui lòng lấy token mới.',
+  UNAUTHORIZED: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
   FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
   NOT_FOUND: 'Không tìm thấy dữ liệu.',
   // Activities / registration
@@ -318,7 +336,7 @@ const API_ERROR_MESSAGES: Record<string, string> = {
 
 const HTTP_STATUS_MESSAGES: Record<number, string> = {
   400: 'Yêu cầu không hợp lệ. Vui lòng kiểm tra lại.',
-  401: 'Phiên đăng nhập không hợp lệ. Vui lòng lấy token mới.',
+  401: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
   403: 'Bạn không có quyền thực hiện thao tác này.',
   404: 'Không tìm thấy dữ liệu.',
   409: 'Trạng thái dữ liệu xung đột. Vui lòng tải lại và thử lại.',
@@ -326,10 +344,11 @@ const HTTP_STATUS_MESSAGES: Record<number, string> = {
   429: 'Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau.',
   500: 'Có lỗi ở máy chủ. Vui lòng thử lại sau.',
   503: 'Hệ thống tạm thời không khả dụng. Vui lòng thử lại sau.',
+  504: TIMEOUT_MESSAGE,
 };
 
 /**
- * Chọn thông điệp cho UI: theo code → theo HTTP status → message server.
+ * Ưu tiên mã nghiệp vụ, sau đó là thông báo an toàn cho trạng thái HTTP.
  *
  * Tra cứu `code` KHÔNG phân biệt hoa thường: BE dùng lẫn lộn convention
  * (`invalid_credentials` lowercase ở endpoint login, `INVALID_BODY` /
@@ -345,22 +364,20 @@ export function describeApiError(
     const message = API_ERROR_MESSAGES[code.toUpperCase()];
     if (message) return message;
   }
-  // Ưu tiên lý do cụ thể từ server (vd "The phone number must contain 9 to 15
-  // digits.") trước khi rơi về thông báo chung của mã HTTP — để mobile hiện
-  // đúng nguyên nhân, đồng nhất với web (web đọc `message` body trước status).
-  if (serverMessage) return serverMessage;
-  if (status >= 400 && status < 600 && HTTP_STATUS_MESSAGES[status]) return HTTP_STATUS_MESSAGES[status];
-  return 'Có lỗi không xác định. Vui lòng thử lại sau.';
+  if (status >= 500) return HTTP_STATUS_MESSAGES[status] ?? HTTP_STATUS_MESSAGES[503];
+  if (serverMessage) return getApiErrorMessage(serverMessage);
+  return HTTP_STATUS_MESSAGES[status] ?? UNEXPECTED_ERROR;
 }
 
 /** Dùng trong catch của component: trả thông điệp tiếng Việt cho mọi lỗi. */
 export function getApiErrorMessage(err: unknown): string {
-  if (err instanceof ApiError) return err.message;
-  if (err instanceof Error) {
-    if (err.name === 'AbortError') return 'Yêu cầu quá thời gian. Vui lòng thử lại.';
-    if (err.message) return err.message;
-  }
-  return 'Có lỗi không xác định. Vui lòng thử lại sau.';
+  if (err && typeof err === 'object' && 'name' in err && (err.name === 'AbortError' || err.name === 'TimeoutError'))
+    return TIMEOUT_MESSAGE;
+  const message = errorText(err);
+  if (NETWORK_ERROR.test(message)) return NETWORK_MESSAGE;
+  if (/^(?:TypeError: |SyntaxError: )?(?:cannot read propert(?:y|ies)|unexpected token|JSON parse error)/i.test(message))
+    return UNEXPECTED_ERROR;
+  return message || UNEXPECTED_ERROR;
 }
 
 /** HTTP status + code có phải lỗi "không tìm thấy" (để UI hiện EmptyState thay vì ErrorState). */

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { Bell, ChevronLeft, RefreshCw } from 'lucide-react-native';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,7 +9,7 @@ import SegmentedControl from '@/components/common/SegmentedControl';
 import { useApiState } from '@/hooks/useApiState';
 import { useAuth } from '@/providers/AuthProvider';
 import { fetchNotificationInbox, markAllNotificationsRead, markNotificationRead, notificationTarget, openNotification, subscribeInbox } from '@/services/notifications';
-import { getApiErrorMessage } from '@/services/apiClient';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
 import { isPushEnabled, setPushEnabled, supportsPushNotifications } from '@/services/pushNotifications';
 
 function formatDate(value: string): string {
@@ -20,6 +20,7 @@ function formatDate(value: string): string {
 }
 
 export default function NotificationsScreen() {
+  const showError = useErrorNotice();
   const router = useRouter();
   const { user } = useAuth();
   const { data, loading, error, hasError, retry } = useApiState(fetchNotificationInbox);
@@ -38,7 +39,7 @@ export default function NotificationsScreen() {
     try {
       await setPushEnabled(user.id, enabled);
     } catch (issue) {
-      Alert.alert('Chưa thể cập nhật cài đặt', getApiErrorMessage(issue));
+      showError('Chưa thể cập nhật cài đặt thông báo', issue);
     } finally {
       push.retry();
       pushLock.current = false;
@@ -55,7 +56,7 @@ export default function NotificationsScreen() {
       if (id === undefined) await markAllNotificationsRead();
       else await markNotificationRead(id);
     } catch (issue) {
-      Alert.alert('Chưa thể đánh dấu đã đọc', getApiErrorMessage(issue));
+      showError('Chưa thể đánh dấu thông báo đã đọc', issue);
     } finally {
       lock.current = false;
       setBusy(false);
@@ -81,7 +82,7 @@ export default function NotificationsScreen() {
       </SafeAreaView>
 
       {hasError && error ? (
-        <ErrorState message={error} onRetry={retry} loading={loading} />
+        <ErrorState title="Chưa tải được thông báo" message={error} onRetry={retry} loading={loading} />
       ) : loading && !data ? (
         <ActivityIndicator color="#F97316" style={styles.loader} />
       ) : (
@@ -131,7 +132,8 @@ export default function NotificationsScreen() {
                   {notificationTarget(notification.targetPath) && (
                     <Pressable accessibilityRole="link" disabled={busy} onPress={async () => {
                       if (!notification.isRead) await mark(notification.id);
-                      openNotification(router, notification.targetPath);
+                      try { await openNotification(router, notification.targetPath); }
+                      catch { showError('Chưa mở được nội dung thông báo', 'Hãy thử lại.'); }
                     }}><Text style={styles.action}>Mở nội dung</Text></Pressable>
                   )}
                   {!notification.isRead && <Pressable accessibilityRole="button" disabled={busy}

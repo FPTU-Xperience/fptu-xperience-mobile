@@ -1,6 +1,7 @@
 // components/club-detail/MeetCard.tsx
 import { Clock, Mail, MapPin, Phone, Users, type LucideIcon } from 'lucide-react-native';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
 
 import Card from '@/components/common/Card';
 import type { ClubMeetInfo } from '@/types/clubDetail';
@@ -31,12 +32,13 @@ function Row({ icon: Icon, label, value, muted, link, onPress }: RowProps) {
 type Props = { info: ClubMeetInfo };
 
 export default function MeetCard({ info }: Props) {
+  const showError = useErrorNotice();
   const email = info.email.trim();
   const phone = info.hotline.trim().replace(/[\s().-]/g, '');
   const hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const hasPhone = /^\+?[0-9]{5,15}$/.test(phone);
   const open = (value: string) => {
-    void Linking.openURL(value).catch(() => Alert.alert('Không mở được thông tin liên hệ'));
+    void Linking.openURL(value).catch(() => showError('Chưa mở được thông tin liên hệ', 'Hãy kiểm tra ứng dụng liên hệ trên thiết bị.'));
   };
   return (
     <Card>

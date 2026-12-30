@@ -3,8 +3,11 @@ import { Stack, router, useRootNavigationState } from 'expo-router';
 import * as Linking from 'expo-linking';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
+import { ErrorNoticeProvider } from '@/providers/ErrorNoticeProvider';
+import ErrorState from '@/components/common/ErrorState';
 import { getNotification, markNotificationRead, openNotification } from '@/services/notifications';
 import { listenToPush } from '@/services/pushNotifications';
 import {
@@ -17,14 +20,14 @@ import {
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
-  const { status, user } = useAuth();
+  const { status, user, restoreError, retryRestore } = useAuth();
   const navigationKey = useRootNavigationState()?.key;
   const userId = user?.id;
   const isAuthenticated = status === 'authenticated';
 
   useEffect(() => {
-    if (status !== 'loading') SplashScreen.hideAsync();
-  }, [status]);
+    if (status !== 'loading' || restoreError) void SplashScreen.hideAsync();
+  }, [status, restoreError]);
 
   useEffect(() => {
     let active = true;
@@ -69,7 +72,11 @@ function RootNavigator() {
     return () => { active = false; stop(); };
   }, [navigationKey, isAuthenticated, userId]);
 
-  if (status === 'loading') return null;
+  if (status === 'loading') return restoreError ? (
+    <View style={styles.restore}>
+      <ErrorState title="Chưa khôi phục được phiên đăng nhập" message={restoreError} onRetry={retryRestore} />
+    </View>
+  ) : null;
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
@@ -99,7 +106,11 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <RootNavigator />
+      <ErrorNoticeProvider><RootNavigator /></ErrorNoticeProvider>
     </AuthProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  restore: { flex: 1, padding: 20, justifyContent: 'center', backgroundColor: '#F6F8FA' },
+});

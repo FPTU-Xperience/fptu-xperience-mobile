@@ -57,7 +57,7 @@ export default function ProfileEditScreen() {
       </SafeAreaView>
 
       {hasError && error ? (
-        <ErrorState message={error} onRetry={retry} loading={loading} />
+        <ErrorState title="Chưa tải được thông tin chỉnh sửa hồ sơ" message={error} onRetry={retry} loading={loading} />
       ) : loading || !profile ? (
         <ActivityIndicator color="#F97316" style={styles.loader} />
       ) : (

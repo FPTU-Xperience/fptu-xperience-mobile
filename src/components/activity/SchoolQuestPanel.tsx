@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { CalendarDays, Gift } from 'lucide-react-native';
 import { useApiState } from '@/hooks/useApiState';
@@ -10,6 +10,7 @@ import MissionActivityLinks from '@/components/activity/MissionActivityLinks';
 import { achievementActivities, actOnSchoolQuest, fetchAchievementMissions, fetchRegistrableMissionActivities,
   fetchSchoolQuests, linkedMissionActivities, type Mission, type SchoolQuest, type QuestParticipation } from '@/services/quests';
 import ErrorState from '@/components/common/ErrorState';
+import EmptyState from '@/components/common/EmptyState';
 import RewardPreview from '@/components/common/RewardPreview';
 import { fetchQuestRewards } from '@/services/campusRewards';
 
@@ -27,13 +28,8 @@ export default function SchoolQuestPanel({ questId, onClear }: { questId?: strin
   const missions = useInfiniteList<Mission>(async (cursor) => {
     if (questId) return { items: [], nextCursor: null };
     const page = Number(cursor ?? 1);
-    try {
-      const result = await fetchAchievementMissions('SCHOOL', page);
-      return { items: result.items, nextCursor: result.hasMore ? page + 1 : null };
-    } catch (issue) {
-      if (issue instanceof ApiError && issue.status === 404) return { items: [], nextCursor: null };
-      throw issue;
-    }
+    const result = await fetchAchievementMissions('SCHOOL', page);
+    return { items: result.items, nextCursor: result.hasMore ? page + 1 : null };
   }, [questId], { keyOf: (mission) => mission.id, getErrorMessage: getApiErrorMessage });
   const achievements = questId ? [] : missions.items.map((mission) => ({
     mission, activities: achievementActivities(mission, activityFeed.data),
@@ -44,28 +40,33 @@ export default function SchoolQuestPanel({ questId, onClear }: { questId?: strin
   const refresh = () => {
     retry();
     activityFeed.retry();
-    if (!questId) missions.retry();
+    if (!questId) void missions.retry();
   };
   const [busy, setBusy] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<{ questId: string; message: string } | null>(null);
   const lock = useRef(false), pending = useRef<{ fingerprint: string; key: string } | null>(null);
   const act = async (quest: SchoolQuest, participation?: QuestParticipation) => {
     if (lock.current) return;
-    lock.current = true; setBusy(quest.id);
+    lock.current = true; setBusy(quest.id); setActionError(null);
     const fingerprint = `${quest.id}:${participation?.version || 'join'}`;
     if (pending.current?.fingerprint !== fingerprint) pending.current = { fingerprint, key: randomUUID() };
     try { await actOnSchoolQuest(quest, participation, pending.current.key); pending.current = null; retry(); rewards.retry(); }
-    catch (issue) { Alert.alert('Chưa thể thực hiện', getApiErrorMessage(issue)); retry(); }
+    catch (issue) {
+      setActionError({ questId: quest.id, message: getApiErrorMessage(issue) });
+      if (issue instanceof ApiError && issue.status === 409) retry();
+    }
     finally { lock.current = false; setBusy(null); }
   };
   return <ScrollView style={styles.scroll} contentContainerStyle={styles.page}>
-    {questId && <View style={styles.toolbar}>
+    {questId ? <View style={styles.toolbar}>
       <Pressable style={styles.refresh} accessibilityRole="button" onPress={onClear}>
         <Text style={styles.link}>Xem tất cả nhiệm vụ</Text>
       </Pressable>
-    </View>}
+    </View> : null}
     {!hasItems && (isLoading ? <ActivityIndicator /> : loadError ?
-      <ErrorState message={loadError} onRetry={refresh} /> : <Text>Chưa có nhiệm vụ khả dụng.</Text>)}
-    {hasItems && loadError && <Text style={styles.secondary} accessibilityRole="alert">Chưa tải được toàn bộ nhiệm vụ.</Text>}
+      <ErrorState title="Chưa tải được nhiệm vụ" message={loadError} onRetry={refresh} />
+      : <EmptyState title={questId ? 'Không tìm thấy nhiệm vụ' : 'Chưa có nhiệm vụ khả dụng.'} />)}
+    {hasItems && loadError && <ErrorState compact title="Một số nhiệm vụ chưa tải được" message={loadError} onRetry={refresh} />}
     {achievements.map(({ mission, activities }) => (
       <AchievementMissionCard key={'achievement:' + mission.id} item={mission} activities={activities} />
     ))}
@@ -91,7 +92,7 @@ export default function SchoolQuestPanel({ questId, onClear }: { questId?: strin
           <View style={styles.rewardPanel}>
             <View style={styles.date}><Gift size={16} color="#B43813" /><Text style={styles.rewardLabel}>Phần thưởng</Text></View>
             {rewards.loading ? <ActivityIndicator color="#B43813" /> : rewards.error
-              ? <Pressable onPress={rewards.retry} accessibilityRole="button"><Text style={styles.link}>Thử tải lại phần thưởng</Text></Pressable>
+              ? <ErrorState compact title="Chưa tải được phần thưởng" message={rewards.error} onRetry={rewards.retry} />
               : (rewards.data?.get(quest.id.toLowerCase()) ?? []).map((reward) => <View key={reward.id}>
                 <Text style={styles.rewardLabel}>{reward.label}</Text>
                 <RewardPreview label={reward.label} grants={reward.grants} />
@@ -100,12 +101,14 @@ export default function SchoolQuestPanel({ questId, onClear }: { questId?: strin
             {rewards.data && !(rewards.data.get(quest.id.toLowerCase())?.length) && <Text style={styles.secondary}>Chưa công bố phần thưởng.</Text>}
           </View>
           <MissionActivityLinks activities={quest.activities} />
+          {actionError?.questId === quest.id && <ErrorState compact title="Chưa thể cập nhật nhiệm vụ" message={actionError.message} />}
           {actionable ? <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void act(quest, participation)} style={[styles.button, !!busy && styles.disabled]}>
             <Text style={styles.buttonText}>{busy === quest.id ? 'Đang xử lý…' : participation ? 'Xác nhận hoàn thành' : 'Tham gia nhiệm vụ'}</Text>
           </Pressable> : null}
         </View>;
       })}
-    {!questId && missions.moreError && <ErrorState message={missions.moreError} onRetry={missions.retry} />}
+    {!questId && missions.moreError && <ErrorState compact title="Chưa tải thêm được nhiệm vụ"
+      message={missions.moreError} onRetry={missions.retryMore} loading={missions.loadingMore} />}
     {!questId && missions.hasMore && !missions.moreError && (
       <Pressable accessibilityRole="button" style={styles.refresh} disabled={missions.loadingMore}
         onPress={() => void missions.loadMore()}>

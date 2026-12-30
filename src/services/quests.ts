@@ -24,8 +24,11 @@ export interface Mission {
   activities: { id: number; title: string }[];
 }
 
-export function fetchAchievementMissions(scope: MissionScope, page: number, clubId?: number) {
-  return apiFetch<{ items: Mission[]; page: number; hasMore: boolean }>('/api/achievement-missions' + toQuery({ scope, page, clubId }));
+export async function fetchAchievementMissions(scope: MissionScope, page: number, clubId?: number) {
+  const result = await apiFetch<{ items: Mission[]; page: number; hasMore: boolean }>('/api/achievement-missions' + toQuery({ scope, page, clubId }));
+  if (!Array.isArray(result?.items) || result.page !== page || typeof result.hasMore !== 'boolean')
+    throw new Error('Dữ liệu nhiệm vụ chưa sẵn sàng. Hãy thử lại.');
+  return result;
 }
 
 export async function fetchRegistrableMissionActivities() {

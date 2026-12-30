@@ -22,6 +22,7 @@ export interface MyClub {
   logoBg: string;
   logoCode: string;
   nextActivity: MyClubActivity | null;
+  nextActivityUnavailable?: boolean;
 }
 
 export interface Application {
@@ -48,4 +49,5 @@ export interface MyClubsFeed {
   clubs: MyClub[];
   applications: Application[];
   featured: FeaturedClub[];
+  featuredError?: string;
 }

@@ -47,6 +47,8 @@ import {
 import type { AuthUser } from '@/types/auth';
 import type { SelfProfileResponse, CosmeticInventoryPage } from '@/types/api';
 import AvatarFramePicker from '@/components/profile/AvatarFramePicker';
+import ErrorState from '@/components/common/ErrorState';
+import { getApiErrorMessage } from '@/services/apiClient';
 
 type Props = {
   visible: boolean;
@@ -197,7 +199,7 @@ export default function ProfileImageModal({
     } catch (err) {
       setStage('idle');
       // Thông điệp tiếng Việt: ApiError đã map sẵn (STALE_PROFILE…), Error thường thì message thẳng.
-      setError(err instanceof Error ? err.message : 'Không lưu được ảnh. Vui lòng thử lại.');
+      setError(getApiErrorMessage(err));
     }
   };
 
@@ -280,21 +282,21 @@ export default function ProfileImageModal({
               <View style={styles.pickers}>
                 <Pressable
                   style={[styles.pickBtn, busy && styles.pickBtnDisabled]}
-                  onPress={pickCamera}
+                  onPress={() => void pickCamera().catch((issue) => setError(getApiErrorMessage(issue)))}
                   disabled={busy}>
                   <Camera size={16} color="#F97316" />
                   <Text style={styles.pickText}>Chụp ảnh</Text>
                 </Pressable>
                 <Pressable
                   style={[styles.pickBtn, busy && styles.pickBtnDisabled]}
-                  onPress={pickLibrary}
+                  onPress={() => void pickLibrary().catch((issue) => setError(getApiErrorMessage(issue)))}
                   disabled={busy}>
                   <Library size={16} color="#F97316" />
                   <Text style={styles.pickText}>Thư viện</Text>
                 </Pressable>
               </View>
 
-              {error ? <Text style={styles.error}>{error}</Text> : null}
+              {error ? <ErrorState compact message={error} /> : null}
 
               {/* Lưu (3 bước hiện progress theo stage) */}
               <Pressable
@@ -414,15 +416,6 @@ const styles = StyleSheet.create({
   pickBtnDisabled: { opacity: 0.5 },
   pickText: { fontSize: 13, fontWeight: '700', color: '#9A3412' },
 
-  error: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#DC2626',
-    marginTop: 12,
-    backgroundColor: '#FEF2F2',
-    padding: 10,
-    borderRadius: 10,
-  },
 
   save: {
     marginTop: 16,

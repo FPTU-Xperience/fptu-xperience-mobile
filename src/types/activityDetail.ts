@@ -66,8 +66,6 @@ export interface AttendanceItem {
 
 export interface AttendanceInfo {
   count: number;
-  emptyText: string;
-  sessionHint: string;
   items: AttendanceItem[];
 }
 
@@ -102,7 +100,6 @@ export interface ActivityDetail {
   recruitment: Recruitment;
   assignmentsNote: string;
   assignments: Assignment[];
-  attendance: AttendanceInfo;
   documents: DocumentItem[];
   media: MediaItem[];
   /** Người dùng đã đăng ký (từ API — đọc khi mở màn, không chỉ local state). */

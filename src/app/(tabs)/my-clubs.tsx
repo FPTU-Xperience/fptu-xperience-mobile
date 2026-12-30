@@ -17,9 +17,11 @@ import { useApiState } from '@/hooks/useApiState';
 import { useAuth } from '@/providers/AuthProvider';
 import { fetchMyClubs } from '@/services/myClubs';
 import { openClubHub, shareClubHub } from '@/services/clubHubLinks';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
 import type { FeaturedClub, MyClub } from '@/types/myClubs';
 
 export default function MyClubsScreen() {
+  const showError = useErrorNotice();
   const router = useRouter();
   const { user } = useAuth();
 
@@ -33,11 +35,12 @@ export default function MyClubsScreen() {
     error,
     hasError,
     retry,
-  } = useApiState(() => fetchMyClubs(user?.campus ?? ''), [user?.id, user?.campus]);
+  } = useApiState(fetchMyClubs, [user?.id, user?.campus]);
 
   const openClub = (id: string) => router.push({ pathname: '/club/[id]', params: { id } });
   const enterClub = (club: MyClub) => {
-    if (club.code) openClubHub(`/my-clubs/${encodeURIComponent(club.code)}`);
+    if (club.code) void openClubHub(`/my-clubs/${encodeURIComponent(club.code)}`)
+      .catch(() => showError('Chưa mở được không gian CLB', 'Hãy thử lại.'));
     else openClub(club.id);
   };
   const pageCount = Math.ceil((feed?.clubs.length ?? 0) / 4);
@@ -63,13 +66,14 @@ export default function MyClubsScreen() {
       </Card>}
 
         {hasError && error ? (
-          <ErrorState message={error} onRetry={retry} loading={loading} />
+          <ErrorState title="Chưa tải được CLB và đơn của bạn" message={error} onRetry={retry} loading={loading} />
         ) : !feed ? (
           <ActivityIndicator color="#F97316" style={styles.loader} />
         ) : view === 'clubs' ? <>
           {feed.clubs.slice((currentPage - 1) * 4, currentPage * 4).map((club) => <MyClubCard key={club.id} club={club}
             onEnter={enterClub} onPressActivity={(id) => router.push({ pathname: '/event/[id]', params: { id } })}
-            onShare={(entry) => shareClubHub('club', entry.id, entry.name)} />)}
+            onShare={(entry) => void shareClubHub('club', entry.id, entry.name)
+              .catch(() => showError('Chưa chia sẻ được CLB', 'Hãy thử lại.'))} />)}
           {feed.clubs.length === 0 && <Text style={styles.empty}>Bạn chưa tham gia CLB nào.</Text>}
           <DotPagination page={currentPage} count={pageCount} onChange={setPage} />
         </> : (
@@ -85,14 +89,14 @@ export default function MyClubsScreen() {
               }}
             />
 
-            <FeaturedClubs
+            {feed.featuredError ? <ErrorState compact title="Chưa tải được CLB đang tuyển" message={feed.featuredError} onRetry={retry} /> : <FeaturedClubs
               clubs={feed.featured}
               pendingIds={pendingIds}
               joiningId={null}
               onPressClub={(c) => openClub(c.id)}
               onJoin={handleJoin}
               onPressAll={() => router.navigate('/allClubs')}
-            />
+            />}
           </>
         )}
 

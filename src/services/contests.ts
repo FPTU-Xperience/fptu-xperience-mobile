@@ -1,5 +1,5 @@
 import { ApiError, apiFetch, toQuery } from '@/services/apiClient';
-import type { UserActivityHistoryItem, UserActivityHistoryPage } from '@/types/api';
+import type { StudentActivityItem, StudentActivityPage, UserActivityHistoryItem, UserActivityHistoryPage } from '@/types/api';
 
 export interface ActivityContest {
   activityId: number;
@@ -18,6 +18,51 @@ export interface ActivityContest {
 
 export function fetchContest(activityId: string) {
   return apiFetch<ActivityContest>(`/api/activities/${encodeURIComponent(activityId)}/contest`);
+}
+
+async function readPublicClubActivities(path: string, clubId: string) {
+  const items = new Map<number, StudentActivityItem>();
+  let scopeVersion: string | undefined;
+  for (let page = 1; ; page++) {
+    const value = await apiFetch<StudentActivityPage>(path + toQuery({ clubId, page, pageSize: 100 }));
+    if (!Array.isArray(value.items) || value.page !== page || !Number.isInteger(value.totalPages)
+      || value.totalPages < 0 || value.totalPages > 1000 || typeof value.scopeVersion !== 'string') {
+      throw new Error('Danh sách cuộc thi chưa sẵn sàng. Hãy thử lại.');
+    }
+    if (scopeVersion !== undefined && scopeVersion !== value.scopeVersion) {
+      throw new Error('Quyền xem hoạt động vừa thay đổi. Hãy tải lại danh sách cuộc thi.');
+    }
+    scopeVersion = value.scopeVersion;
+    for (const item of value.items) {
+      if (String(item.clubId) === clubId && !item.isInternal) items.set(item.id, item);
+    }
+    if (page >= value.totalPages) return [...items.values()];
+  }
+}
+
+export async function fetchClubContests(clubId: string) {
+  try {
+    return await readPublicClubActivities('/api/v2/activities/contests', clubId);
+  } catch (error) {
+    if (!(error instanceof ApiError) || ![404, 405].includes(error.status)) throw error;
+  }
+
+  // Older API deployments only expose contests through activity detail.
+  const activities = await readPublicClubActivities('/api/v2/activities/feed', clubId);
+  const contests: StudentActivityItem[] = [];
+  for (let start = 0; start < activities.length; start += 4) {
+    const group = await Promise.all(activities.slice(start, start + 4).map(async (item) => {
+      try {
+        const contest = await fetchContest(String(item.id));
+        return contest.enabled === true ? item : null;
+      } catch (error) {
+        if (error instanceof ApiError && [403, 404].includes(error.status)) return null;
+        throw error;
+      }
+    }));
+    for (const item of group) if (item) contests.push(item);
+  }
+  return contests;
 }
 
 async function readStanding(activity: UserActivityHistoryItem, userId: string) {

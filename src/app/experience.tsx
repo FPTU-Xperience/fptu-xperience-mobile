@@ -81,7 +81,7 @@ function ExperienceList() {
       </Pressable>
     </Card>
     <FilterChips filters={experienceFilters} selected={filter} onSelect={(value) => { setFilter(value); setPage(1); }} />
-    {loading ? <ActivityIndicator color="#B43813" /> : error ? <ErrorState message={error} onRetry={retry} /> : <>
+    {loading ? <ActivityIndicator color="#B43813" /> : error ? <ErrorState title="Chưa tải được trải nghiệm cá nhân" message={error} onRetry={retry} /> : <>
       {!data?.length && <Card><Text style={styles.listInfo}>Chưa có hồ sơ tự khai phù hợp.</Text></Card>}
       {data?.slice((current - 1) * 6, current * 6).map((item) => <Card key={item.id}>
         <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/experience', params: { id: item.id } })}>
@@ -111,7 +111,7 @@ function ExperienceEditor({ id, onBack, top, bottom }: { id?: string; onBack: ()
   }, [id]);
   return <ScrollView keyboardShouldPersistTaps="handled" style={styles.page} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + 24 }}>
     <Pressable style={styles.back} onPress={onBack}><Text style={styles.link}>← Trải nghiệm cá nhân</Text></Pressable>
-    {loading ? <ActivityIndicator color="#F97316" /> : error ? <ErrorState message={error} onRetry={retry} /> : data && <ExperienceForm key={data.record?.version || data.semesterId} {...data} onSaved={(row) => {
+    {loading ? <ActivityIndicator color="#F97316" /> : error ? <ErrorState title="Chưa tải được hồ sơ trải nghiệm" message={error} onRetry={retry} /> : data && <ExperienceForm key={data.record?.version || data.semesterId} {...data} onSaved={(row) => {
       if (id) retry();
       else router.replace({ pathname: '/experience', params: { id: row.id } });
     }} />}
@@ -208,7 +208,7 @@ function ExperienceForm({ record, semesterId, clubs, onSaved }: {
       {editable && <Pressable disabled={busy} onPress={() => setSavedFiles(savedFiles.filter((value) => value !== id))}><Text style={styles.link}>Bỏ</Text></Pressable>}
     </View>)}
     {files.map(({ asset, key }) => <View key={key} style={styles.fileRow}><Text style={styles.fileName}>{asset.name}</Text><Pressable disabled={busy} onPress={() => setFiles(files.filter((item) => item.key !== key))}><Text style={styles.link}>Bỏ</Text></Pressable></View>)}
-    {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+    {error ? <ErrorState compact message={error} /> : null}
     {editable && <>
       <Pressable disabled={busy} onPress={() => void pick()}><Text style={styles.link}>+ Chọn minh chứng PDF hoặc ảnh</Text></Pressable>
       <Pressable disabled={busy} style={[styles.submit, busy && { opacity: 0.5 }]} onPress={() => void submit()}><Text style={styles.submitText}>{busy ? 'Đang gửi…' : record ? 'Lưu và gửi lại' : 'Gửi xét duyệt'}</Text></Pressable>

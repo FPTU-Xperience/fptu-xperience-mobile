@@ -38,6 +38,7 @@ import { Check, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { apiFetch, getApiErrorMessage } from '@/services/apiClient';
+import ErrorState from '@/components/common/ErrorState';
 import { joinClub } from '@/services/clubs';
 import { fetchSelfProfile } from '@/services/profile';
 import type { AuthUser } from '@/types/auth';
@@ -485,7 +486,7 @@ export default function JoinForm({
               />
               {errors.consents ? <Text style={styles.error}>{errors.consents}</Text> : null}
 
-              {submitError ? <Text style={styles.submitError}>{submitError}</Text> : null}
+              {submitError ? <ErrorState compact message={submitError} /> : null}
             </ScrollView>
 
             <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 8) }]}>
@@ -610,15 +611,6 @@ const styles = StyleSheet.create({
   genderChipTextOn: { color: '#C2410C' },
 
   error: { fontSize: 11.5, color: '#DC2626', marginTop: 5 },
-  submitError: {
-    fontSize: 12.5,
-    lineHeight: 18,
-    color: '#DC2626',
-    marginTop: 14,
-    backgroundColor: '#FEF2F2',
-    padding: 11,
-    borderRadius: 12,
-  },
 
   checkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 14 },
   checkbox: {

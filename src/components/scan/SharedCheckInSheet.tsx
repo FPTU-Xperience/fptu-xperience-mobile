@@ -1,6 +1,7 @@
 import { CalendarDays, CheckCircle2, Clock3, MapPin, ScanLine, Wifi } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import ErrorState from '@/components/common/ErrorState';
 
 import type { SharedAttendancePreview } from '@/services/scan';
 
@@ -61,7 +62,7 @@ export default function SharedCheckInSheet({ preview, confirming, successMessage
               <View style={styles.locationNote}>
                 <Text style={styles.locationNoteText}>{locationHint}</Text>
               </View>
-              {error ? <Text style={styles.error}>{error}</Text> : null}
+              {error ? <ErrorState compact title="Chưa thể điểm danh" message={error} /> : null}
 
               <View style={styles.actions}>
                 <Pressable style={styles.cancelButton} disabled={confirming} onPress={onClose}>

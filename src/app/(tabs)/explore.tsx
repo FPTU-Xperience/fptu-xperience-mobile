@@ -1,6 +1,6 @@
 // app/(tabs)/explore.tsx
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScrollViewInstance } from 'react-native';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
@@ -14,13 +14,15 @@ import Pagination from '@/components/discover/Pagination';
 import RecoClubCard from '@/components/discover/RecoClubCard';
 import RecoEventCard from '@/components/discover/RecoEventCard';
 import { useApiState } from '@/hooks/useApiState';
-import { fetchRecoBase, fetchRecoClubsSection } from '@/services/recommendation';
+import { useAuth } from '@/providers/AuthProvider';
+import { fetchRecoBase, fetchRecoClubs, fetchRecommendedIds, selectRecoClubsSection, selectRecoEvents } from '@/services/recommendation';
 import type { RecoClubCategoryKey, RecoEventFilterKey } from '@/types/recommendation';
 
 export default function ExploreScreen() {
   const router = useRouter();
+  const { user } = useAuth();
 
-  const [eventStatus, setEventStatus] = useState<RecoEventFilterKey>('all');
+  const [eventStatus, setEventStatus] = useState<RecoEventFilterKey>('upcoming');
   const [keyword, setKeyword] = useState('');
   const [category, setCategory] = useState<RecoClubCategoryKey>('all');
   const [page, setPage] = useState(1);
@@ -32,29 +34,15 @@ export default function ExploreScreen() {
   const onClubsLayout = (e: { nativeEvent: { layout: { y: number } } }) => {
     clubsTopRef.current = e.nativeEvent.layout.y;
   };
-  // Đặt cờ khi người dùng đổi trang; cuộn thật sự CHỜ đến khi data trang mới
-  // đã về + layout xong (đúng vị trí section), tránh cuộn trước khi render.
   const scrollToClubsRef = useRef(false);
 
-  // Debounce từ khoá 250ms để không gọi API mỗi lần gõ.
-  const [debouncedKeyword, setDebouncedKeyword] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedKeyword(keyword), 250);
-    return () => clearTimeout(timer);
-  }, [keyword]);
-
-  // 2 nguồn dữ liệu ĐỘC LẬP:
-  // - base: hero + events (chỉ đổi theo eventStatus/keyword)
-  // - clubs: section CLB (đổi theo keyword/category/page)
-  // → bấm phân trang chỉ refetch section CLB, phần events trên màn giữ nguyên.
-  const base = useApiState(
-    () => fetchRecoBase({ eventStatus, keyword: debouncedKeyword }),
-    [eventStatus, debouncedKeyword],
-  );
-
-  const clubs = useApiState(
-    () => fetchRecoClubsSection({ keyword: debouncedKeyword, category, page }),
-    [debouncedKeyword, category, page],
+  const base = useApiState(fetchRecoBase, [user?.id]);
+  const clubs = useApiState(fetchRecoClubs, [user?.id]);
+  const eventRanking = useApiState(() => fetchRecommendedIds('activities'), [user?.id]);
+  const clubRanking = useApiState(() => fetchRecommendedIds('clubs'), [user?.id]);
+  const clubPage = useMemo(
+    () => clubs.data ? selectRecoClubsSection(clubs.data, clubRanking.data ?? undefined, { keyword, category, page }) : null,
+    [clubs.data, clubRanking.data, keyword, category, page],
   );
 
   const changeKeyword = (text: string) => {
@@ -69,58 +57,38 @@ export default function ExploreScreen() {
 
   const changePage = (next: number) => {
     if (
-      clubs.data &&
+      clubPage &&
       next >= 1 &&
-      next <= clubs.data.pagination.pageCount
+      next <= clubPage.pagination.pageCount
     ) {
-      // Đánh dấu để cuộn về đầu section CLB SAU khi data trang mới đã về.
       scrollToClubsRef.current = true;
       setPage(next);
     }
   };
 
-  // Cuộn thật sự khi data trang CLB mới đã render xong. setTimeout ngắn để
-  // onLayout kịp cập nhật clubsTopRef trước khi cuộn.
+  // Cuộn sau khi bố cục trang mới đã cập nhật.
   useEffect(() => {
-    if (!clubs.data || !scrollToClubsRef.current) return;
-    const wasRequested = scrollToClubsRef.current;
+    if (!clubPage || !scrollToClubsRef.current) return;
     scrollToClubsRef.current = false;
-    if (!wasRequested) return;
     const id = setTimeout(() => {
       scrollRef.current?.scrollTo({ y: clubsTopRef.current, animated: true });
     }, 50);
     return () => clearTimeout(id);
-  }, [clubs.data]);
+  }, [clubPage]);
 
-  // Cả màn hình chỉ render được khi đã có dữ liệu nền (hero + events).
-  if (base.hasError && base.error) {
-    return (
-      <ScreenLayout title="Khám phá" scrollRef={scrollRef}>
-        <ErrorState message={base.error} onRetry={base.retry} loading={base.loading} />
-      </ScreenLayout>
-    );
-  }
-
-  if (!base.data) {
-    return (
-      <ScreenLayout title="Khám phá" scrollRef={scrollRef}>
-        <ActivityIndicator color="#F97316" style={styles.loader} />
-      </ScreenLayout>
-    );
-  }
-
-  const events = base.data.events;
+  const events = selectRecoEvents(base.data?.events.items ?? [], eventRanking.data ?? undefined, eventStatus);
 
   // Section CLB tự quản lý trạng thái (loading/error) của riêng nó.
   const renderClubsSection = () => {
     if (clubs.hasError && clubs.error) {
       return (
         <View style={styles.clubSection}>
-          <ErrorState message={clubs.error} onRetry={clubs.retry} loading={clubs.loading} />
+          <ErrorState title="Chưa tải được câu lạc bộ" message={clubs.error}
+            onRetry={() => { clubs.retry(); clubRanking.retry(); }} loading={clubs.loading} />
         </View>
       );
     }
-    if (!clubs.data) {
+    if (!clubPage) {
       return (
         <View style={styles.clubSection}>
           <ActivityIndicator color="#F97316" style={styles.sectionLoader} />
@@ -135,12 +103,12 @@ export default function ExploreScreen() {
           placeholder="Tìm câu lạc bộ theo tên, lĩnh vực..."
         />
         <FilterChips
-          filters={clubs.data.filters}
+          filters={clubPage.filters}
           selected={category}
           onSelect={changeCategory}
         />
-        <View style={[styles.list, styles.clubList, clubs.loading && styles.dim]}>
-          {clubs.data.items.map((c) => (
+        <View style={[styles.list, styles.clubList]}>
+          {clubPage.items.map((c) => (
             <RecoClubCard
               key={c.id}
               club={c}
@@ -149,14 +117,14 @@ export default function ExploreScreen() {
               }
             />
           ))}
-          {clubs.data.items.length === 0 && (
+          {clubPage.items.length === 0 && (
             <Text style={styles.empty}>Không tìm thấy câu lạc bộ phù hợp</Text>
           )}
         </View>
 
         <Pagination
-          page={clubs.data.pagination.page}
-          pageCount={clubs.data.pagination.pageCount}
+          page={clubPage.pagination.page}
+          pageCount={clubPage.pagination.pageCount}
           onChange={changePage}
         />
       </>
@@ -167,11 +135,11 @@ export default function ExploreScreen() {
     <ScreenLayout title="Khám phá" scrollRef={scrollRef}>
       <View>
         {/* Hero */}
-        <HeroCard
+        {base.data && <HeroCard
           hero={base.data.hero}
           onPressPrimary={() => router.navigate('/allClubs')}
           onPressSecondary={() => router.navigate('/activity')}
-        />
+        />}
 
         {/* Hoạt động dành cho bạn */}
         <DiscoverSectionTitle
@@ -180,23 +148,26 @@ export default function ExploreScreen() {
           linkLabel="Tất cả"
           onPressLink={() => router.navigate('/activity')}
         />
-        <FilterChips
-          filters={events.filters}
-          selected={eventStatus}
-          onSelect={setEventStatus}
-        />
-        <View style={[styles.list, base.loading && styles.dim]}>
-          {events.items.map((e) => (
-            <RecoEventCard
-              key={e.id}
-              event={e}
-              onPress={(ev) => router.push({ pathname: '/event/[id]', params: { id: ev.id } })}
-            />
-          ))}
-          {events.items.length === 0 && (
-            <Text style={styles.empty}>Chưa có hoạt động phù hợp</Text>
-          )}
-        </View>
+        {base.error ? (
+          <ErrorState title="Chưa tải được hoạt động" message={base.error}
+            onRetry={() => { base.retry(); eventRanking.retry(); }} />
+        ) : !base.data ? (
+          <ActivityIndicator color="#F97316" style={styles.sectionLoader} />
+        ) : (
+          <>
+            <FilterChips filters={base.data.events.filters} selected={eventStatus} onSelect={setEventStatus} />
+            <View style={styles.list}>
+              {events.map((event) => (
+                <RecoEventCard
+                  key={event.id}
+                  event={event}
+                  onPress={(item) => router.push({ pathname: '/event/[id]', params: { id: item.id } })}
+                />
+              ))}
+              {events.length === 0 && <Text style={styles.empty}>Chưa có hoạt động phù hợp</Text>}
+            </View>
+          </>
+        )}
 
         {/* Câu lạc bộ dành cho bạn */}
         <View onLayout={onClubsLayout} style={styles.clubAnchor}>
@@ -204,8 +175,8 @@ export default function ExploreScreen() {
             title="Câu lạc bộ dành cho bạn"
             subtitle="Gợi ý từ các câu lạc bộ ở cơ sở của bạn"
             meta={
-              clubs.data
-                ? `${clubs.data.pagination.total} CLB gợi ý`
+              clubPage
+                ? `${clubPage.pagination.total} CLB phù hợp`
                 : undefined
             }
           />
@@ -217,9 +188,7 @@ export default function ExploreScreen() {
 }
 
 const styles = StyleSheet.create({
-  loader: { marginTop: 60 },
   sectionLoader: { marginTop: 40 },
-  dim: { opacity: 0.6 },
   list: { paddingHorizontal: 22, gap: 22, marginTop: 14 },
   clubList: { gap: 18 },
   // Wrapper chỉ để đo vị trí đầu section CLB khi đổi trang (không có style riêng).

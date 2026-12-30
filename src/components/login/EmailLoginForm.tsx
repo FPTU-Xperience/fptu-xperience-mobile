@@ -1,5 +1,6 @@
 // components/login/EmailLoginForm.tsx
-import { ChevronDown, Eye, EyeOff, TriangleAlert } from 'lucide-react-native';
+import { ChevronDown, Eye, EyeOff } from 'lucide-react-native';
+import ErrorState from '@/components/common/ErrorState';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -105,12 +106,8 @@ export default function EmailLoginForm({ onSubmit, loading, error, onClearError 
             </Pressable>
           </View>
 
-          {(fieldError || error) && (
-            <View style={styles.errorBox}>
-              <TriangleAlert size={15} color="#9A3412" />
-              <Text style={styles.errorText}>{fieldError || error}</Text>
-            </View>
-          )}
+          {fieldError ? <ErrorState compact message={fieldError} />
+            : error ? <ErrorState compact title="Chưa thể đăng nhập" message={error} /> : null}
 
           <Pressable style={[styles.submit, loading && styles.submitLoading]} onPress={submit} disabled={loading}>
             {loading ? (
@@ -169,16 +166,6 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
 
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: 12,
-    backgroundColor: '#FFEDE0',
-    marginBottom: 14,
-  },
-  errorText: { flex: 1, fontSize: 12, color: '#9A3412', lineHeight: 17 },
 
   submit: {
     height: 52,

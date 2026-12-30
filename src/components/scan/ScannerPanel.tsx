@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 
 import ScanFrame from './ScanFrame';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
 
 type Props = {
     /** Chỉ bật camera khi tab đang được focus */
@@ -33,6 +34,7 @@ export default function ScannerPanel({
     onClose,
     onScan,
 }: Props) {
+    const showError = useErrorNotice();
     const [permission, requestPermission] = useCameraPermissions();
     const { width, height } = useWindowDimensions();
 
@@ -103,9 +105,10 @@ export default function ScannerPanel({
                         </Text>
                         <Pressable
                             style={styles.permissionButton}
-                            onPress={() =>
-                                permission.canAskAgain ? requestPermission() : Linking.openSettings()
-                            }>
+                            onPress={() => {
+                                const open = permission.canAskAgain ? requestPermission() : Linking.openSettings();
+                                void open.catch(() => showError('Chưa mở được quyền camera', 'Hãy kiểm tra quyền camera của ứng dụng hoặc trình duyệt.'));
+                            }}>
                             <Text style={styles.permissionButtonText}>
                                 {permission.canAskAgain ? 'Cấp quyền camera' : 'Mở cài đặt'}
                             </Text>

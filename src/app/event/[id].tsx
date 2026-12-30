@@ -3,7 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { shareClubHub } from '@/services/clubHubLinks';
-import type { OpenSession } from '@/services/scan';
+import { sessionListError, type OpenSession } from '@/services/scan';
 
 import AssignmentTab from '@/components/event-detail/AssignmentTab';
 import BottomActionBar from '@/components/event-detail/BottomActionBar';
@@ -20,6 +20,7 @@ import { DocumentsTab, MediaTab } from '@/components/event-detail/ResourceTabs';
 import ErrorState from '@/components/common/ErrorState';
 import { buildGallery, DetailMediaViewer, MediaThumbnails } from '@/components/common/DetailMediaGallery';
 import { useApiState } from '@/hooks/useApiState';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
 import { ApiError, apiFetch, getApiErrorMessage } from '@/services/apiClient';
 import {
   fetchActivityDetail,
@@ -45,6 +46,7 @@ const TABS: { key: DetailTabKey; label: string }[] = [
 ];
 
 export default function EventDetailScreen() {
+  const showError = useErrorNotice();
   const router = useRouter();
   const { id, tab: linkedTab } = useLocalSearchParams<{ id: string; tab?: string }>();
   const activityId = String(id ?? '');
@@ -54,7 +56,6 @@ export default function EventDetailScreen() {
   const [cancelling, setCancelling] = useState(false);
   const [selectedImage, setSelectedImage] = useState<number | null>(null);
 
-  // Tài nguyên và điểm danh của người tham gia tải độc lập sau chi tiết.
   const [resourceError, setResourceError] = useState<string | null>(null);
   const { data, loading, error, hasError, retry } = useApiState(
     async () => {
@@ -62,15 +63,11 @@ export default function EventDetailScreen() {
       if (!base) return null;
 
       setResourceError(null);
-      const [resources, attendance] = await Promise.all([
-        fetchActivityResources(activityId).catch((err: unknown) => {
-          setResourceError(getApiErrorMessage(err));
-          return { documents: [], media: [] };
-        }),
-        base.isRegistered ? fetchMyAttendance(activityId).catch(() => base.attendance) : base.attendance,
-      ]);
-
-      return { ...base, documents: resources.documents, media: resources.media, attendance };
+      const resources = await fetchActivityResources(activityId).catch((err: unknown) => {
+        setResourceError(getApiErrorMessage(err));
+        return { documents: [], media: [] };
+      });
+      return { ...base, documents: resources.documents, media: resources.media };
     },
     [activityId],
   );
@@ -86,8 +83,9 @@ export default function EventDetailScreen() {
   const noContestAttendance = contest.data?.enabled && contest.data.requiresAttendance === false;
   const registered = detail?.isRegistered === true;
   const [availability, setAvailability] = useState<{ activityId: string; sessions: OpenSession[]; operator?: boolean; error?: string }>();
-  const operator = availability?.activityId === activityId && availability.operator === true;
-  const sessions = availability?.activityId === activityId ? availability.sessions : [];
+  const currentAvailability = availability?.activityId === activityId ? availability : undefined;
+  const operator = currentAvailability?.operator === true;
+  const sessions = currentAvailability?.sessions ?? [];
   const attendanceOpen = sessions.length > 0;
   useFocusEffect(useCallback(() => {
     if (!detail || noContestAttendance) return;
@@ -120,7 +118,7 @@ export default function EventDetailScreen() {
           void refresh();
         }, Math.min(...open.map(s => Date.parse(s.closesAt) - serverNow)));
       } catch (err) {
-        if (active) setAvailability({ activityId, sessions: [], error: getApiErrorMessage(err) });
+        if (active) setAvailability({ activityId, sessions: [], error: sessionListError(err) });
       } finally { pending = false; }
     };
     void refresh();
@@ -134,6 +132,11 @@ export default function EventDetailScreen() {
   ).map((item) => ({ ...item, badge: item.key === 'attendance' && attendanceOpen ? 'Đang mở' : undefined }));
   if (contest.data?.enabled) tabs.push({ key: 'contest', label: 'Cuộc thi', badge: undefined });
   const currentTab = tabs.some((item) => item.key === tab) ? tab : 'overview';
+  const showAttendanceHistory = currentTab === 'attendance' && registered;
+  const attendanceHistory = useApiState(
+    () => showAttendanceHistory ? fetchMyAttendance(activityId) : Promise.resolve(null),
+    [activityId, showAttendanceHistory],
+  );
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -142,7 +145,8 @@ export default function EventDetailScreen() {
 
   const handleShare = () => {
     if (!detail) return;
-    shareClubHub('activity', detail.id, detail.title);
+    void shareClubHub('activity', detail.id, detail.title)
+      .catch(() => showError('Chưa chia sẻ được hoạt động', 'Hãy thử lại.'));
   };
 
   const handlePressClub = () => {
@@ -156,9 +160,10 @@ export default function EventDetailScreen() {
     try {
       const result = await registerForActivity(detail.id);
       if (result.success) retry();
-      Alert.alert(result.success ? 'Đăng ký thành công' : 'Đăng ký thất bại', result.message);
+      if (result.success) Alert.alert('Đăng ký thành công', result.message);
+      else showError('Chưa thể đăng ký hoạt động', result.message);
     } catch (err) {
-      Alert.alert('Đăng ký thất bại', getApiErrorMessage(err));
+      showError('Chưa thể đăng ký hoạt động', err);
     } finally {
       setRegistering(false);
     }
@@ -173,9 +178,10 @@ export default function EventDetailScreen() {
         setTab((current) => current === 'attendance' ? 'overview' : current);
         retry();
       }
-      Alert.alert(result.success ? 'Đã hủy đăng ký' : 'Hủy đăng ký thất bại', result.message);
+      if (result.success) Alert.alert('Đã hủy đăng ký', result.message);
+      else showError('Chưa thể hủy đăng ký', result.message);
     } catch (err) {
-      Alert.alert('Hủy đăng ký thất bại', getApiErrorMessage(err));
+      showError('Chưa thể hủy đăng ký', err);
     } finally {
       setCancelling(false);
     }
@@ -217,7 +223,7 @@ export default function EventDetailScreen() {
 
       {hasError && error ? (
         <View style={styles.center}>
-          <ErrorState message={error} onRetry={retry} loading={loading} />
+          <ErrorState title="Chưa tải được thông tin hoạt động" message={error} onRetry={retry} loading={loading} />
         </View>
       ) : loading && !detail ? (
         <ActivityIndicator color="#F97316" style={styles.center} />
@@ -247,17 +253,19 @@ export default function EventDetailScreen() {
 
             {currentTab === 'overview' && <OverviewTab detail={detail} />}
             {currentTab === 'rewards' && <RewardsTab key={detail.id} activity={detail} contest={contest} />}
-            {currentTab === 'overview' && contest.error && <ErrorState message="Không tải được thông tin bảng xếp hạng." onRetry={contest.retry} />}
-            {currentTab === 'documents' && <DocumentsTab items={detail.documents} error={resourceError} />}
+            {currentTab === 'overview' && contest.error && <ErrorState compact title="Chưa kiểm tra được thông tin cuộc thi" message={contest.error} onRetry={contest.retry} />}
+            {currentTab === 'documents' && <DocumentsTab items={detail.documents} error={resourceError} onRetry={retry} />}
             {currentTab === 'media' && <>
               <MediaThumbnails images={images} onOpen={setSelectedImage} />
               {(!images.length || resourceError || detail.media.some(({ kind }) => kind === 'video')) &&
-                <MediaTab items={detail.media.filter(({ kind }) => kind === 'video')} error={resourceError} />}
+                <MediaTab items={detail.media.filter(({ kind }) => kind === 'video')} error={resourceError} onRetry={retry} />}
             </>}
             {currentTab === 'contest' && contest.data?.enabled && <ContestTab contest={contest.data} />}
             {currentTab === 'attendance' && (
-              <AssignmentTab key={detail.id} detail={detail} onReloadSession={reload} sessions={sessions}
-                loadError={availability?.activityId === activityId ? availability.error : undefined} />
+              <AssignmentTab key={detail.id} activityId={activityId} sessions={sessions}
+                loadingSessions={!currentAvailability} loadError={currentAvailability?.error}
+                history={showAttendanceHistory ? attendanceHistory : undefined}
+                onReloadSession={() => { attendanceHistory.retry(); reload(); }} />
             )}
             {(currentTab === 'assignments' || currentTab === 'recruitment') && (campusActivity
               ? <CampusStaffingPanel key={`${detail.id}:${currentTab}`} activityId={detail.id} mode={currentTab} staffing={campusStaffing} />

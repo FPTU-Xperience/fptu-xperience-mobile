@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useApiState } from '@/hooks/useApiState';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
+import ErrorState from '@/components/common/ErrorState';
+import EmptyState from '@/components/common/EmptyState';
 import { getApiErrorMessage } from '@/services/apiClient';
 import { openClubHub } from '@/services/clubHubLinks';
 import { createJourneyFeed, fetchJourneyBadges, groupJourney, type JourneyEntry } from '@/services/profileJourney';
@@ -11,6 +14,7 @@ import { createJourneyFeed, fetchJourneyBadges, groupJourney, type JourneyEntry 
 const formatDate = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' });
 
 export default function ProfileJourney() {
+  const showError = useErrorNotice();
   const router = useRouter();
   const [readNext] = useState(createJourneyFeed);
   const [entries, setEntries] = useState<JourneyEntry[]>([]);
@@ -18,7 +22,7 @@ export default function ProfileJourney() {
   const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState('');
   const hasActivities = entries.some((entry) => entry.kind === 'activity');
-  const { data: badges } = useApiState(() => hasActivities ? fetchJourneyBadges() : Promise.resolve(null), [hasActivities]);
+  const { data: badges, error: badgeError, retry: retryBadges } = useApiState(() => hasActivities ? fetchJourneyBadges() : Promise.resolve(null), [hasActivities]);
   const years = useMemo(() => groupJourney(entries), [entries]);
 
   useEffect(() => {
@@ -40,7 +44,8 @@ export default function ProfileJourney() {
 
   const open = (entry: JourneyEntry) => {
     if (entry.kind === 'activity') router.push({ pathname: '/event/[id]', params: { id: entry.targetId } });
-    else if (entry.kind === 'legacy') openClubHub(`/personal-experience?record=${encodeURIComponent(entry.targetId)}&legacy=1`);
+    else if (entry.kind === 'legacy') void openClubHub(`/personal-experience?record=${encodeURIComponent(entry.targetId)}&legacy=1`)
+      .catch(() => showError('Chưa mở được trải nghiệm trên ClubHub', 'Hãy thử lại.'));
     else router.push({ pathname: '/experience', params: { id: entry.targetId } });
   };
 
@@ -79,12 +84,15 @@ export default function ProfileJourney() {
       </View>)}
     </View>)}
     <View style={styles.footer} accessibilityLiveRegion="polite">
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      {loading ? <ActivityIndicator color="#B64117" accessibilityLabel="Đang tải hành trình" /> : hasMore ? (
+      {badgeError && <ErrorState compact title="Chưa tải được huy hiệu hoạt động" message={badgeError} onRetry={retryBadges} />}
+      {error ? <ErrorState compact={entries.length > 0} title="Chưa tải được hành trình" message={error}
+        onRetry={() => setLoading(true)} loading={loading} />
+      : loading ? <ActivityIndicator color="#B64117" accessibilityLabel="Đang tải hành trình" /> : hasMore ? (
         <Pressable accessibilityRole="button" onPress={() => setLoading(true)} style={styles.button}>
-          <ArrowDown size={17} color="#9A3412" /><Text style={styles.action}>{error ? 'Thử lại' : 'Tải thêm'}</Text>
+          <ArrowDown size={17} color="#9A3412" /><Text style={styles.action}>Tải thêm</Text>
         </Pressable>
-      ) : <Text style={styles.secondary}>{entries.length ? 'Bạn đã xem hết hành trình.' : 'Chưa có hoạt động hoặc đóng góp nào.'}</Text>}
+      ) : entries.length ? <Text style={styles.secondary}>Bạn đã xem hết hành trình.</Text>
+        : <EmptyState title="Chưa có hoạt động hoặc đóng góp nào." />}
     </View>
   </View>;
 }
@@ -111,5 +119,4 @@ const styles = StyleSheet.create({
   button: { minHeight: 44, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, alignSelf: 'flex-start' },
   action: { color: '#9A3412', fontWeight: '700' },
   footer: { alignItems: 'center', gap: 6, padding: 10 },
-  error: { color: '#A12525', fontSize: 13, textAlign: 'center' },
 });

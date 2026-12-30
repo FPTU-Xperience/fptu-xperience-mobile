@@ -81,7 +81,7 @@ export default function RewardsSheet({ visible, onClose, inventory, onInventoryC
 
   // State redeem đang chạy + biên lai mới (toast).
   const [redeeming, setRedeeming] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; error?: boolean } | null>(null);
 
   const redeem = async (reward: ClubRewardItem) => {
     if (clubId === null || !wallet.data || redeeming) return;
@@ -97,9 +97,9 @@ export default function RewardsSheet({ visible, onClose, inventory, onInventoryC
       onInventoryChanged();
       wallet.retry();
       catalog.retry();
-      setToast(`Đã đổi "${receipt.rewardLabel}".`);
+      setToast({ message: `Đã đổi "${receipt.rewardLabel}".` });
     } catch (err) {
-      setToast(getApiErrorMessage(err));
+      setToast({ message: getApiErrorMessage(err), error: true });
     } finally {
       setRedeeming(null);
     }
@@ -165,7 +165,7 @@ export default function RewardsSheet({ visible, onClose, inventory, onInventoryC
 
             {/* Thân */}
             {clubs.hasError ? (
-              <ErrorState message={clubs.error ?? ''} onRetry={clubs.retry} loading={clubs.loading} />
+              <ErrorState title="Chưa tải được CLB để đổi quà" message={clubs.error ?? ''} onRetry={clubs.retry} loading={clubs.loading} />
             ) : clubs.loading && !clubs.data ? (
               <ActivityIndicator color="#F97316" style={styles.loader} />
             ) : clubs.data && clubs.data.length === 0 ? (
@@ -177,6 +177,7 @@ export default function RewardsSheet({ visible, onClose, inventory, onInventoryC
               <EmptyView title="Chọn CLB phía trên để xem kho quà." />
             ) : catalog.hasError ? (
               <ErrorState
+                title="Chưa tải được danh sách quà"
                 message={catalog.error ?? ''}
                 onRetry={catalog.retry}
                 loading={catalog.loading}
@@ -255,9 +256,9 @@ export default function RewardsSheet({ visible, onClose, inventory, onInventoryC
           </ScrollView>
 
           {/* Biên lai / toast */}
-          {toast ? (
+          {toast?.error ? <ErrorState compact title="Chưa đổi được quà" message={toast.message} /> : toast ? (
             <Text style={styles.toast} numberOfLines={2}>
-              {toast}
+              {toast.message}
             </Text>
           ) : null}
         </View>

@@ -51,7 +51,8 @@ export default function MyClubCard({ club, onEnter, onPressActivity, onShare }: 
           <View style={styles.activityBody}>
             <Text style={styles.activityLabel}>HOẠT ĐỘNG SẮP TỚI</Text>
             <Text style={styles.activityValue} numberOfLines={2}>
-              {activity ? `${activity.title} · ${activity.date}` : 'Lịch hoạt động đang cập nhật'}
+              {activity ? `${activity.title} · ${activity.date}`
+                : club.nextActivityUnavailable ? 'Chưa tải được lịch hoạt động' : 'Chưa có hoạt động sắp tới'}
             </Text>
           </View>
         </Pressable>

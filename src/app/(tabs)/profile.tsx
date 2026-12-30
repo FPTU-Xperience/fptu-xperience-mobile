@@ -23,11 +23,12 @@ import { fetchProfile } from '@/services/profile';
 import { equipAvatarFrame, fetchAvatarFrame, fetchMyCosmetics } from '@/services/rewards';
 import { availableAvatarFrames } from '@/components/profile/avatarFrames';
 import { loadLegacyAvatarFrame } from '@/services/frameState';
-import { getApiErrorMessage } from '@/services/apiClient';
+import { useErrorNotice } from '@/providers/ErrorNoticeProvider';
 import type { ProfileImageKind } from '@/services/profile-media';
 import ClubHubAction from '@/components/common/ClubHubAction';
 
 export default function ProfileScreen() {
+  const showError = useErrorNotice();
   const router = useRouter();
   const { user, signOut } = useAuth();
   const { tab: profileTab } = useLocalSearchParams<{ tab?: string }>();
@@ -63,7 +64,7 @@ export default function ProfileScreen() {
       const saved = await equipAvatarFrame(frameId, frameState.data.version);
       if (saved.frameId !== frameId) throw new Error('Máy chủ chưa xác nhận lựa chọn khung.');
     } catch (issue) {
-      Alert.alert('Không lưu được khung', getApiErrorMessage(issue));
+      showError('Chưa lưu được khung hồ sơ', issue);
     } finally {
       frameLock.current = false;
       setSavingFrame(false);
@@ -98,7 +99,7 @@ export default function ProfileScreen() {
   return (
     <ScreenLayout title="Hồ sơ">
       {hasError && error ? (
-        <ErrorState message={error} onRetry={retry} loading={loading} />
+        <ErrorState title="Chưa tải được hồ sơ" message={error} onRetry={retry} loading={loading} />
       ) : !feed ? (
         <ActivityIndicator color="#F97316" style={styles.loader} />
       ) : (

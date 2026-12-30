@@ -13,7 +13,7 @@ import {
 } from 'react';
 
 import { loginWithEmail, loginWithGoogle, logout, refreshAccessToken } from '@/services/auth';
-import { setAuthFailureHandler, setRefreshHandler } from '@/services/apiClient';
+import { getApiErrorMessage, setAuthFailureHandler, setRefreshHandler } from '@/services/apiClient';
 import type { AuthStatus, AuthUser, Session } from '@/types/auth';
 import type { UserSummary } from '@/types/api';
 
@@ -23,6 +23,8 @@ type AuthContextValue = {
   user: AuthUser | null;
   /** true khi phiên hết hạn và cần đăng nhập lại. */
   sessionExpired: boolean;
+  restoreError: string | null;
+  retryRestore: () => void;
   signIn: () => Promise<void>;
   /** Đăng nhập bằng email + mật khẩu (POST /api/auth/email-login). */
   signInWithEmail: (email: string, password: string) => Promise<void>;
@@ -38,6 +40,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const retryRestore = useCallback(() => {
+    setRestoreError(null);
+    setRestoreAttempt((value) => value + 1);
+  }, []);
 
   // apiClient gọi 2 handler này:
   // - refreshHandler: nhận 401 → refresh access token rồi thử lại request.
@@ -80,11 +88,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setStatus('unauthenticated');
       }
-    })();
+    })().catch((issue: unknown) => {
+      if (!cancelled) setRestoreError(getApiErrorMessage(issue));
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [restoreAttempt]);
 
   const signIn = useCallback(async () => {
     // Không chuyển status toàn app sang `loading` trong lúc submit.
@@ -134,8 +144,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, session, user, sessionExpired, signIn, signInWithEmail, signOut, expireSession }),
-    [status, session, user, sessionExpired, signIn, signInWithEmail, signOut, expireSession],
+    () => ({ status, session, user, sessionExpired, restoreError, retryRestore, signIn, signInWithEmail, signOut, expireSession }),
+    [status, session, user, sessionExpired, restoreError, retryRestore, signIn, signInWithEmail, signOut, expireSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
