@@ -4,12 +4,12 @@
 //
 // - Người dùng:   GET /api/users/me                        → UserSummary
 // - Hồ sơ chuẩn:  GET /api/users/me/profile                 → SelfProfileResponse
-// - Trải nghiệm:   GET /api/users/me/experience-summary     → ExperienceSummary
+// - Hoạt động:    GET /api/users/me/activity-history        → distinct VERIFIED activity IDs
 // - Radar 6 trục:  GET /api/v1/declarations/me/radar        → StudentRadar
 // - CLB:          GET /api/clubs/me/memberships             → filter APPROVED
 //
 // Quy tắc Phase 1: mọi nguồn TRỪ `/api/users/me` đều được `.catch` riêng —
-// một nguồn lỗi không làm hỏng cả màn (radar/summary/clb/hồ sơ chuẩn),
+// một nguồn lỗi không làm hỏng cả màn (radar/hoạt động/clb/hồ sơ chuẩn),
 // để phần thông tin cơ bản vẫn hiển thị.
 
 import { randomUUID } from 'expo-crypto';
@@ -18,10 +18,11 @@ import { apiFetch, toQuery } from '@/services/apiClient';
 import { campusInfo } from '@/services/campus';
 import { initialsOf } from '@/services/uiDerive';
 import { isVersionConflict } from '@/services/profile-media';
+import { buildProfileOverviewStats } from '@/services/profile-overview';
+import { fetchProfileActivityCount } from '@/services/profile-activity-stats';
 import type {
   ClubMembershipResponse,
   Contribution,
-  ExperienceSummary,
   LegacyContributionItem,
   PillarRadarItem,
   SelfProfileResponse,
@@ -34,7 +35,6 @@ import type {
   Evidence,
   ProfileClub,
   ProfileFeed,
-  ProfileStat,
   ProfileUser,
 } from '@/types/profile';
 
@@ -199,12 +199,6 @@ export async function patchSelfProfile(
   }
 }
 
-/** Format số thập phân 1 chữ số (ERI). */
-function formatDecimal(value: number): string {
-  if (!Number.isFinite(value)) return '0.0';
-  return value.toFixed(1);
-}
-
 function authoritativeRadar(radar: StudentRadar | null, userId: number) {
   if (!radar?.isAuthoritative || radar.studentId !== userId) return null;
   const valid = (value: number, min: number, max: number) =>
@@ -358,20 +352,20 @@ export async function fetchContributions(
 }
 
 /**
- * GET /api/users/me + /api/users/me/profile + /api/users/me/experience-summary
+ * GET /api/users/me + /api/users/me/profile + verified activity-history pages
  * + /api/v1/declarations/me/radar + /api/clubs/me/memberships (approved)
  *
  * Chỉ `/api/users/me` là nguồn bắt buộc (lỗi → cả feed lỗi). Các nguồn còn lại
  * tự `.catch` về null/[] để hồ sơ vẫn hiện được phần thông tin cơ bản thay vì
- * trắng toàn bộ khi radar/summary/clb/hồ sơ chuẩn chưa có dữ liệu.
+ * trắng toàn bộ khi radar/hoạt động/clb/hồ sơ chuẩn chưa có dữ liệu.
  */
 export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
-  const [me, selfProfile, summary, rawRadar, clubs] = await Promise.all([
+  const [me, selfProfile, rawRadar, clubs, activityCount] = await Promise.all([
     apiFetch<UserSummary>('/api/users/me'),
     fetchSelfProfile(),
-    apiFetch<ExperienceSummary>('/api/users/me/experience-summary').catch(() => null),
     apiFetch<StudentRadar>('/api/v1/declarations/me/radar?scope=PERIOD').catch(() => null),
     fetchApprovedClubs().catch(() => null),
+    fetchProfileActivityCount(),
   ]);
 
   const radar = authoritativeRadar(rawRadar, me.id);
@@ -395,37 +389,11 @@ export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
     coverText: 'Make your time\nmean something.',
   };
 
-  const stats: ProfileStat[] = [
-    {
-      id: 'eri',
-      label: 'Chỉ số ERI',
-      value: radar ? formatDecimal(radar.eri) : '—',
-      hint: deriveCompetency(radar).profileTitle ?? UNKNOWN,
-      iconKind: 'zap',
-    },
-    {
-      id: 'xp',
-      label: 'Xperience Point',
-      value: summary ? String(summary.rawExperiencePoints) : '—',
-      hint: 'Điểm tích lũy đã xác minh',
-      iconKind: 'star',
-    },
-    {
-      id: 'attendance',
-      label: 'Lượt điểm danh',
-      value: summary ? String(summary.verifiedAttendanceCount) : '—',
-      hint: 'Qua quét mã QR',
-      iconKind: 'check',
-    },
-    {
-      id: 'clubs',
-      label: 'CLB tham gia',
-      // Cùng nguồn với menu m1 (danh sách membership approved) → nhất quán.
-      value: clubs ? String(clubs.length) : '—',
-      hint: 'Đang sinh hoạt',
-      iconKind: 'users',
-    },
-  ];
+  const stats = buildProfileOverviewStats({
+    radar,
+    clubCount: clubs === null ? null : clubs.length,
+    activityCount,
+  });
 
   // skills thật từ hồ sơ chuẩn (fallback interests — 2 nguồn cùng từ profile).
   const skills =
