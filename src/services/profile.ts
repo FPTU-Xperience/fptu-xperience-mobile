@@ -387,6 +387,7 @@ export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
     bio: selfProfile?.profile.about ?? '',
     coverImageUrl: selfProfile?.profile.coverImageUrl ?? null,
     avatarUrl: selfProfile?.profile.avatarUrl ?? null,
+    artwork: selfProfile?.profile.artwork ?? null,
     coverText: 'Make your time\nmean something.',
   };
 
