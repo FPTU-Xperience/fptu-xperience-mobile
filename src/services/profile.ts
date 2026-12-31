@@ -19,6 +19,7 @@ import { campusInfo } from '@/services/campus';
 import { initialsOf } from '@/services/uiDerive';
 import { isVersionConflict } from '@/services/profile-media';
 import { buildProfileOverviewStats } from '@/services/profile-overview';
+import { formatProfileTitle } from '@/services/profile-titles';
 import { fetchProfileActivityCount } from '@/services/profile-activity-stats';
 import type {
   ClubMembershipResponse,
@@ -224,7 +225,7 @@ function deriveCompetency(radar: StudentRadar | null): Competency {
     factor: radar?.m ?? null,
     note: radar ? 'Chỉ số ERI được tính từ các trải nghiệm đã xác minh.' : 'Chưa tải được chỉ số đã xác minh. Hãy tải lại hồ sơ để thử lại.',
     realWorldScore: radar?.plusOne?.saturatedScore ?? null,
-    profileTitle: radar?.profileTitle?.replace(/Thế mạnh (\w+)/, (match, pillar: string) => PILLAR_LABEL[pillar] ? `Thế mạnh ${PILLAR_LABEL[pillar].replace(/^\d\. /, '')}` : match) ?? null,
+    profileTitle: formatProfileTitle(radar?.profileTitle) || null,
     semester: radar?.semesterCode ?? null,
   };
 }
@@ -377,7 +378,7 @@ export async function fetchProfile(campusOverride = ''): Promise<ProfileFeed> {
     headline: selfProfile?.profile.headline ?? '',
     interests: selfProfile?.profile.interests ?? [],
     initials: initialsOf(displayName),
-    statusLabel: radar?.profileTitle ?? UNKNOWN,
+    statusLabel: formatProfileTitle(radar?.profileTitle) || UNKNOWN,
     major: selfProfile?.academic.major ?? UNKNOWN,
     cohort: radar?.semesterCode ?? UNKNOWN,
     campusCode: me.campusCode ?? 'HAN',

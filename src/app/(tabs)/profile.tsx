@@ -300,6 +300,7 @@ function ProfileContent({
           ) : null}
           {tab === "overview" ? (
             <>
+              <ProfileInfoPanel user={feed.user} skills={feed.skills} />
               <StatGrid stats={feed.stats} />
               <CompetencyCard data={feed.competency} />
               <ProfileCertificates
@@ -316,7 +317,6 @@ function ProfileContent({
                 onCoverBadge={() => {}}
                 onViewAll={() => selectTab("certificates")}
               />
-              <ProfileInfoPanel user={feed.user} skills={feed.skills} />
               <ClubsCard
                 clubs={feed.clubs}
                 unavailable={feed.clubsAvailable === false}

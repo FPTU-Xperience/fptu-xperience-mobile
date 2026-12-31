@@ -66,11 +66,13 @@ test('Profile overview matches Web meanings and counts distinct verified activit
   const feed = await load('profile').fetchProfile();
   assert.deepEqual(JSON.parse(JSON.stringify(feed.stats.map(({ label, value }) => [label, value]))), [
     ['Chỉ số trải nghiệm (ERI)', '32,25'],
-    ['Danh hiệu', 'Thế mạnh Cộng đồng'],
+    ['Danh hiệu', 'Người của Cộng đồng'],
     ['CLB đã tham gia', '2'],
     ['Hoạt động đã tham gia', '2'],
   ]);
   assert.equal(requests.some((path) => path.includes('experience-summary')), false);
+  assert.equal(feed.competency.profileTitle, 'Người của Cộng đồng');
+  assert.equal(feed.user.statusLabel, 'Người của Cộng đồng');
   assert.equal(requests.filter((path) => path.includes('activity-history')).length, 2);
 });
 
@@ -94,16 +96,27 @@ test('A verified empty history is zero and malformed pagination is unavailable',
 
 test('Zero and missing values remain distinct; all six system titles are localized', () => {
   const build = loadProfile()('profile-overview').buildProfileOverviewStats;
-  for (const [pillar, label] of Object.entries({ Academic: 'Học tập', Research: 'Nghiên cứu', Global: 'Quốc tế', CultureSports: 'Thể thao & văn hóa', Community: 'Cộng đồng', Entrepreneurship: 'Khởi nghiệp' })) {
+  for (const [pillar, label] of Object.entries({ Academic: 'Người ham học hỏi', Research: 'Nhà nghiên cứu', Global: 'Công dân toàn cầu', CultureSports: 'Người sống năng động', Community: 'Người của Cộng đồng', Entrepreneurship: 'Nhà khởi nghiệp' })) {
     const stats = build({ radar: { ...radar, eri: 0, profileTitle: `Thế mạnh ${pillar}` }, clubCount: 0, activityCount: 0 });
-    assert.deepEqual(Array.from(stats, ({ value }) => value), ['0', `Thế mạnh ${label}`, '0', '0']);
+    assert.deepEqual(Array.from(stats, ({ value }) => value), ['0', label, '0', '0']);
   }
 });
 
 test('Other system titles are trimmed without inventing a strength prefix', () => {
   const build = loadProfile()('profile-overview').buildProfileOverviewStats;
-  for (const title of ['Academic', 'Community', '  Tiên phong  ']) {
+  for (const title of ['Academic', 'Community', '  Tiên phong  ', 'Thế mạnh Unknown', 'Thế mạnh __proto__', 'Thế mạnh constructor']) {
     const stats = build({ radar: { ...radar, profileTitle: title }, clubCount: 0, activityCount: 0 });
     assert.equal(stats[1].value, title.trim());
   }
+});
+
+test('Personal title wording accepts localized legacy values without turning missing data into a newcomer', () => {
+  const format = loadProfile()('profile-titles').formatProfileTitle;
+  for (const [axis, label] of Object.entries({ 'Học tập': 'Người ham học hỏi', 'Nghiên cứu': 'Nhà nghiên cứu', 'Quốc tế': 'Công dân toàn cầu', 'Thể thao & văn hóa': 'Người sống năng động', 'Cộng đồng': 'Người của Cộng đồng', 'Khởi nghiệp': 'Nhà khởi nghiệp' })) {
+    assert.equal(format(`  Thế mạnh ${axis}  `), label);
+    assert.equal(format(label), label);
+  }
+  assert.equal(format('Chưa khám phá'), 'Người mới bắt đầu');
+  assert.equal(format('Người Toàn Diện'), 'Người toàn diện');
+  for (const empty of [null, undefined, 42, '  ']) assert.equal(format(empty), '');
 });

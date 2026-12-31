@@ -1,5 +1,6 @@
 import type { ProfileStat, StatIconKind } from '@/types/profile';
 import type { StudentRadar } from '@/types/api';
+import { formatProfileTitle } from '@/services/profile-titles';
 
 export interface ProfileOverviewInput {
   radar: StudentRadar | null;
@@ -11,17 +12,6 @@ const EM_DASH = '—';
 
 const ERI_MIN = 0;
 const ERI_MAX = 130;
-
-const TITLE_PREFIX = /^Thế mạnh\s+/;
-
-const PILLAR_LABELS: Record<string, string> = {
-  Academic: 'Học tập',
-  Research: 'Nghiên cứu',
-  Global: 'Quốc tế',
-  CultureSports: 'Thể thao & văn hóa',
-  Community: 'Cộng đồng',
-  Entrepreneurship: 'Khởi nghiệp',
-};
 
 const ICON_KINDS: Record<StatIconKind, StatIconKind> = {
   zap: 'zap',
@@ -48,25 +38,6 @@ function isCountAvailable(value: number | null | undefined): boolean {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
-function translateTitle(raw: string): string {
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) {
-    return EM_DASH;
-  }
-  if (!trimmed.startsWith('Thế mạnh ')) {
-    return trimmed;
-  }
-  const remainder = trimmed.replace(TITLE_PREFIX, '').trim();
-  if (remainder.length === 0) {
-    return EM_DASH;
-  }
-  const mapped = PILLAR_LABELS[remainder];
-  if (mapped !== undefined) {
-    return `Thế mạnh ${mapped}`;
-  }
-  return trimmed;
-}
-
 export function buildProfileOverviewStats(
   input: ProfileOverviewInput,
 ): ProfileStat[] {
@@ -74,7 +45,7 @@ export function buildProfileOverviewStats(
 
   const eriAvailable = isEriAvailable(radar?.eri);
   const rawTitle = typeof radar?.profileTitle === 'string' ? radar.profileTitle.trim() : '';
-  const titleValue = translateTitle(rawTitle);
+  const titleValue = formatProfileTitle(rawTitle) || EM_DASH;
   const titleAvailable = titleValue !== EM_DASH;
   const clubsAvailable = isCountAvailable(clubCount);
   const activitiesAvailable = isCountAvailable(activityCount);
