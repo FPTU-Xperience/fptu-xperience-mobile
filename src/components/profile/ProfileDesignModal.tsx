@@ -1,5 +1,6 @@
 import { ImageIcon, X } from "lucide-react-native";
-import { useRef, useState } from "react";
+import { Image } from 'expo-image';
+import { useRef, useState, type ComponentRef } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -31,6 +32,10 @@ import { availableAvatarFrames } from "./avatarFrames";
 import AvatarFramePicker from "./AvatarFramePicker";
 import { ProfileAvatarArt, ProfileCoverArt } from "./ProfileArt";
 import {
+  captureArtwork,
+  type ArtworkCapture,
+} from "@/services/profile-artwork";
+import {
   ColorControl,
   NumberControl,
   ProfileButton,
@@ -55,6 +60,7 @@ type Props = {
     appearance: ProfileAppearance,
     frameId: string,
     display: DisplayChanges,
+    captures: ArtworkCapture,
   ) => Promise<void>;
 };
 export default function ProfileDesignModal({
@@ -84,6 +90,12 @@ export default function ProfileDesignModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
+  const baseRef = useRef<ComponentRef<typeof View>>(null);
+  const frameRef = useRef<ComponentRef<typeof View>>(null);
+  const assetState = useRef(new Map<string, boolean>());
+  const assetLoaded = (uri: string, ok: boolean) => {
+    assetState.current.set(uri, ok);
+  };
   const close = () => {
     if (!lock.current) onClose();
   };
@@ -106,6 +118,8 @@ export default function ProfileDesignModal({
         framePng: decoration.frameId === null ? null : display.framePng,
       }
     : null;
+  const savedFrame = user.artwork?.avatar?.frameOverlay;
+  const preserveFrame = user.artwork?.avatar?.editor.client !== 'mobile' && savedFrame?.frameId === frame && draft.avatarFrameUsePalette === appearance.avatarFrameUsePalette && (!draft.avatarFrameUsePalette || (draft.coverAccent === appearance.coverAccent && draft.coverColor === appearance.coverColor));
   const save = async () => {
     if (lock.current) return;
     try {
@@ -113,7 +127,28 @@ export default function ProfileDesignModal({
       lock.current = true;
       setBusy(true);
       setError("");
-      await onSave(normalized, frame, decoration);
+      const uris =
+        kind === "cover"
+          ? [
+              normalized.coverMode === "photo" ? user.coverImageUrl : null,
+              shapeAssetUri,
+            ]
+          : [
+              normalized.avatarMode === "photo" ? user.avatarUrl : null,
+              !preserveFrame && availableAvatarFrames(inventory).find((item) => item.id === frame)
+                ?.assetUrl,
+            ];
+      if (uris.some((uri) => uri && assetState.current.get(uri) !== true))
+        throw new Error("Một lớp ảnh chưa tải xong. Hãy chờ hoặc tải lại ảnh.");
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      const base = await captureArtwork(baseRef, kind);
+      const frameBytes =
+        kind === "avatar" && frame !== "none" && !preserveFrame
+          ? await captureArtwork(frameRef, "avatar")
+          : undefined;
+      await onSave(normalized, frame, decoration, { base, frame: frameBytes });
       onClose();
     } catch (issue) {
       setError(getApiErrorMessage(issue));
@@ -201,27 +236,62 @@ export default function ProfileDesignModal({
               </View>
             )}
             <View style={s.preview}>
-              {kind === "avatar" ? (
-                <ProfileAvatarArt
-                  uri={user.avatarUrl}
-                  initials={user.initials}
-                  appearance={preview}
-                  frame={availableAvatarFrames(inventory).find(
-                    (item) => item.id === frame,
-                  )}
-                  display={previewDisplay}
-                  size={112}
-                />
-              ) : (
-                <View style={s.fill}>
-                  <ProfileCoverArt
-                    uri={user.coverImageUrl}
+              <View
+                ref={baseRef}
+                collapsable={false}
+                style={
+                  kind === "cover"
+                    ? { width: 320, height: 80 }
+                    : { width: 112, height: 112 }
+                }
+              >
+                {kind === "avatar" ? (
+                  <ProfileAvatarArt
+                    uri={user.avatarUrl}
+                    initials={user.initials}
                     appearance={preview}
-                    display={previewDisplay}
-                    shapeAssetUri={shapeAssetUri}
+                    layer="base"
+                    onAssetLoad={assetLoaded}
+                    size={112}
+                  />
+                ) : (
+                  <View style={{ width: 320, height: 80 }}>
+                    <ProfileCoverArt
+                      uri={user.coverImageUrl}
+                      appearance={preview}
+                      height={80}
+                      exporting
+                      onAssetLoad={assetLoaded}
+                      shapeAssetUri={shapeAssetUri}
+                    />
+                  </View>
+                )}
+              </View>
+              {kind === "avatar" && (
+                <View
+                  ref={frameRef}
+                  collapsable={false}
+                  pointerEvents="none"
+                  style={{ position: "absolute", width: 112, height: 112 }}
+                >
+                  <ProfileAvatarArt
+                    initials={user.initials}
+                    appearance={preview}
+                    frame={availableAvatarFrames(inventory).find(
+                      (item) => item.id === frame,
+                    )}
+                    size={112}
+                    layer="frame"
+                    published={preserveFrame}
+                    frameOverlay={preserveFrame ? savedFrame : null}
+                    onAssetLoad={assetLoaded}
                   />
                 </View>
               )}
+              {kind === 'avatar' && previewDisplay?.framePng && <Image source={{ uri: `data:image/png;base64,${previewDisplay.framePng}` }} pointerEvents="none" contentFit="contain" style={{ position: 'absolute', width: 112, height: 112 }} />}
+              {kind === 'cover' && previewDisplay?.badgePng && <View pointerEvents="none" style={{ position: 'absolute', width: 320, height: 80 }}>
+                <Image source={{ uri: `data:image/png;base64,${previewDisplay.badgePng}` }} contentFit="contain" style={{ position: 'absolute', left: `${previewDisplay.badgeX}%`, top: `${previewDisplay.badgeY}%`, width: `${previewDisplay.badgeSize}%`, aspectRatio: 1, transform: [{ translateX: '-50%' }, { translateY: '-50%' }] }} />
+              </View>}
             </View>
             <Pressable
               accessibilityRole="button"
@@ -233,8 +303,8 @@ export default function ProfileDesignModal({
               <Text style={s.uploadText}>Tải ảnh lên hoặc chụp ảnh mới</Text>
             </Pressable>
             <Text style={s.help}>
-              Ảnh và khung được lưu trên tài khoản. Phối màu, họa tiết và bố cục
-              được lưu riêng trên thiết bị này, như tùy chỉnh Web.
+              Thiết kế được xuất thành ảnh và lưu trên tài khoản, đồng bộ giữa
+              Web và Mobile. Trang trí chứng chỉ được quản lý riêng.
             </Text>
             <View style={s.tabs}>
               {tabs.map(([key, label]) => (

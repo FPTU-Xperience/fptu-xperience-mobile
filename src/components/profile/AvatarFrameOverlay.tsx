@@ -15,10 +15,11 @@ type Props = {
   frame: FrameItem | null;
   /** Cạnh ngoài cùng (px) của overlay — phải khớp kích thước avatar (kèm viền). */
   size: number;
+  onAssetLoad?: (uri: string, ok: boolean) => void;
 };
 
-export default function AvatarFrameOverlay({ frame, size }: Props) {
-  if (frame?.assetUrl) return <Image source={{ uri: frame.assetUrl }} style={{ width: size, height: size }} contentFit="contain" />;
+export default function AvatarFrameOverlay({ frame, size, onAssetLoad }: Props) {
+  if (frame?.assetUrl) return <Image source={{ uri: frame.assetUrl }} style={{ width: size, height: size }} contentFit="contain" onLoad={() => onAssetLoad?.(frame.assetUrl!, true)} onError={() => onAssetLoad?.(frame.assetUrl!, false)} />;
   if (!frame || frame.id === 'none' || !frame.color) return null;
 
   const primary = frame.color;

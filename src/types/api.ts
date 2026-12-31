@@ -414,6 +414,7 @@ export interface SelfProfileResponse {
     headline: string;
     avatarUrl: string | null;
     coverImageUrl: string | null;
+    artwork?: import('@/services/profile-artwork').ProfileArtwork | null;
   };
   personal: {
     phoneNumber: string | null;

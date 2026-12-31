@@ -8,7 +8,7 @@
 //   3. saveProfileImage    → PATCH /api/users/me/profile với staging `publicUrl`
 //      + header `Idempotency-Key` (bắt buộc ở BE). Server tự verify ảnh
 //      (SelfProfileMediaVerifier) rồi move vào `verified/` và trả profile mới.
-//      409 STALE_PROFILE → refetch version mới + retry 1 lần.
+//      409 STALE_PROFILE → báo xung đột, giữ ảnh trên máy chủ để người dùng tải lại.
 //
 // LƯU Ý (rủi ro plan §Phase 3): gửi body bằng bytes đọc từ base64 của
 // expo-image-picker (`base64: true`) thay vì `file://` URI — tránh vấn đề
@@ -16,18 +16,26 @@
 // S3 presign GẮN Content-Type vào chữ ký ⇒ PUT bắt buộc kèm đúng header
 // `Content-Type` khớp intent, nếu không R2 trả 403.
 
-import { randomUUID } from 'expo-crypto';
+import { randomUUID } from "expo-crypto";
 
-import { ApiError, apiFetch } from '@/services/apiClient';
-import { fetchSelfProfile } from '@/services/profile';
-import type { SelfProfileResponse } from '@/types/api';
+import {
+  ApiError,
+  apiFetch,
+  currentSessionGeneration,
+} from "@/services/apiClient";
+import { fetchSelfProfile } from "@/services/profile";
+import type { SelfProfileResponse } from "@/types/api";
 
-export type ProfileImageKind = 'avatar' | 'cover';
+export type ProfileImageKind = "avatar" | "cover";
 
 /** 5 MiB — khớp giới hạn backend (PublicMediaEndpoints). */
 export const MAX_PROFILE_IMAGE_BYTES = 5 * 1024 * 1024;
 
-const ALLOWED_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/webp'];
+const ALLOWED_TYPES: readonly string[] = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+];
 
 /** Response POST /api/media/upload-intents */
 export interface UploadIntent {
@@ -49,15 +57,17 @@ export async function createUploadIntent(
   sizeBytes: number,
 ): Promise<UploadIntent> {
   if (!ALLOWED_TYPES.includes(contentType)) {
-    throw new Error('Ảnh phải là PNG, JPEG hoặc WebP.');
+    throw new Error("Ảnh phải là PNG, JPEG hoặc WebP.");
   }
   if (sizeBytes <= 0 || sizeBytes > MAX_PROFILE_IMAGE_BYTES) {
-    throw new Error(`Ảnh phải từ 1 byte tới ${Math.floor(MAX_PROFILE_IMAGE_BYTES / 1024 / 1024)} MB.`);
+    throw new Error(
+      `Ảnh phải từ 1 byte tới ${Math.floor(MAX_PROFILE_IMAGE_BYTES / 1024 / 1024)} MB.`,
+    );
   }
-  return apiFetch<UploadIntent>('/api/media/upload-intents', {
-    method: 'POST',
+  return apiFetch<UploadIntent>("/api/media/upload-intents", {
+    method: "POST",
     body: {
-      kind: kind === 'avatar' ? 'student-avatar' : 'student-cover',
+      kind: kind === "avatar" ? "student-avatar" : "student-cover",
       ownerId,
       contentType,
       sizeBytes,
@@ -77,12 +87,14 @@ export async function putUploadFile(
   // bytes được sinh bằng `new Uint8Array(n)` (byteOffset = 0) ⇒ buffer khớp nguyên khối.
   const body = bytes.buffer as ArrayBuffer;
   const res = await fetch(intent.uploadUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': contentType },
+    method: "PUT",
+    headers: { "Content-Type": contentType },
     body,
   });
   if (!res.ok) {
-    throw new Error(`Không tải ảnh lên được (HTTP ${res.status}). Vui lòng thử lại.`);
+    throw new Error(
+      `Không tải ảnh lên được (HTTP ${res.status}). Vui lòng thử lại.`,
+    );
   }
 }
 
@@ -90,7 +102,9 @@ export async function putUploadFile(
 export function isVersionConflict(err: unknown): boolean {
   return (
     err instanceof ApiError &&
-    (err.code === 'STALE_PROFILE' || err.code === 'VERSION_CONFLICT' || err.status === 409)
+    (err.code === "STALE_PROFILE" ||
+      err.code === "VERSION_CONFLICT" ||
+      err.status === 409)
   );
 }
 
@@ -108,45 +122,58 @@ export interface SaveProfileImageOptions {
 
 /**
  * Bước 3 — PATCH /api/users/me/profile gắn ảnh.
- * Bắt buộc Idempotency-Key; 409 STALE_PROFILE → refetch + retry 1 lần (đúng web).
+ * Bắt buộc Idempotency-Key; 409 STALE_PROFILE không tự ghi đè thay đổi từ thiết bị khác.
  * Trả về SelfProfileResponse MỚI (version mới, ảnh đã verify).
  */
-export async function saveProfileImage(opts: SaveProfileImageOptions): Promise<SelfProfileResponse> {
-  const field = opts.kind === 'avatar' ? 'profile.avatarUrl' : 'profile.coverImageUrl';
+export async function saveProfileImage(
+  opts: SaveProfileImageOptions,
+): Promise<SelfProfileResponse> {
+  const generation = currentSessionGeneration();
+  const guard = () => {
+    if (generation !== currentSessionGeneration())
+      throw new Error("Phiên đăng nhập đã thay đổi.");
+  };
+  const field =
+    opts.kind === "avatar" ? "profile.avatarUrl" : "profile.coverImageUrl";
   if (opts.editableFields !== null && !opts.editableFields.includes(field)) {
-    throw new Error('Máy chủ chưa cho phép lưu ảnh này. Hãy tải lại hồ sơ rồi thử lại.');
+    throw new Error(
+      "Máy chủ chưa cho phép lưu ảnh này. Hãy tải lại hồ sơ rồi thử lại.",
+    );
   }
 
   const profileBody =
-    opts.kind === 'avatar' ? { avatarUrl: opts.publicUrl } : { coverImageUrl: opts.publicUrl };
+    opts.kind === "avatar"
+      ? { avatarUrl: opts.publicUrl }
+      : { coverImageUrl: opts.publicUrl };
 
-  const attempt = (version: string) =>
-    apiFetch<SelfProfileResponse>('/api/users/me/profile', {
-      method: 'PATCH',
+  const attempt = async (version: string) => {
+    guard();
+    const saved = await apiFetch<SelfProfileResponse>("/api/users/me/profile", {
+      method: "PATCH",
       body: { expectedVersion: version, profile: profileBody },
-      headers: { 'Idempotency-Key': randomUUID() },
+      headers: { "Idempotency-Key": randomUUID() },
     });
+    guard();
+    const url =
+      opts.kind === "avatar"
+        ? saved.profile.avatarUrl
+        : saved.profile.coverImageUrl;
+    if (String(saved.userId) !== opts.userId || !url?.startsWith("https://"))
+      throw new Error("Máy chủ chưa xác nhận ảnh đã lưu.");
+    return saved;
+  };
 
   // Version đầu: lấy sẵn hoặc refetch (selfProfile lỗi trong feed → null).
   let version = opts.version;
   if (!version) {
     const fresh = await fetchSelfProfile();
-    if (!fresh) throw new Error('Không tải được hồ sơ để lưu ảnh. Vui lòng thử lại.');
+    if (!fresh)
+      throw new Error("Không tải được hồ sơ để lưu ảnh. Vui lòng thử lại.");
     version = fresh.version;
   }
 
-  try {
-    return await attempt(version);
-  } catch (err) {
-    if (!isVersionConflict(err)) throw err;
-    // Hồ sơ đã bị ai đó sửa (vd web) → lấy version mới rồi retry MỘT lần.
-    const fresh = await fetchSelfProfile();
-    if (!fresh) throw err;
-    if (!fresh.editableFields?.includes(field)) {
-      throw new Error('Máy chủ chưa cho phép lưu ảnh này. Hãy tải lại hồ sơ rồi thử lại.');
-    }
-    return attempt(fresh.version);
-  }
+  // Do not overwrite an image published by another device while this picker was open.
+  return attempt(version);
 }
 
 // ---------------------------------------------------------------------------
@@ -154,15 +181,16 @@ export async function saveProfileImage(opts: SaveProfileImageOptions): Promise<S
 // atob/Buffer (Hermes không có chuẩn, typing không nhất quán).
 // ---------------------------------------------------------------------------
 
-const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const B64_CHARS =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const B64_LOOKUP: Record<string, number> = {};
 for (let i = 0; i < B64_CHARS.length; i++) B64_LOOKUP[B64_CHARS[i]] = i;
-B64_LOOKUP['-'] = 62; // base64url (một số platform dùng dạng này)
-B64_LOOKUP['_'] = 63;
+B64_LOOKUP["-"] = 62; // base64url (một số platform dùng dạng này)
+B64_LOOKUP["_"] = 63;
 
 export function base64ToUint8Array(base64: string): Uint8Array {
-  const clean = base64.replace(/[\n\r\s]/g, '');
-  const unpadded = clean.replace(/=+$/, '');
+  const clean = base64.replace(/[\n\r\s]/g, "");
+  const unpadded = clean.replace(/=+$/, "");
   const padCount = clean.length - unpadded.length;
   // 4 chars = 3 bytes; 2 chars (padding 1) = 2 bytes; 3 chars (padding 2) = 1 byte.
   const outLen = (unpadded.length * 3 - padCount) / 4;
@@ -176,16 +204,18 @@ export function base64ToUint8Array(base64: string): Uint8Array {
     const c = B64_LOOKUP[unpadded[i + 2]];
     const d = B64_LOOKUP[unpadded[i + 3]];
     if (a === undefined || b === undefined) {
-      throw new Error('Dữ liệu ảnh không hợp lệ (base64). Hãy chọn lại ảnh.');
+      throw new Error("Dữ liệu ảnh không hợp lệ (base64). Hãy chọn lại ảnh.");
     }
     const n = (a << 18) | (b << 12) | ((c ?? 0) << 6) | (d ?? 0);
     out[o++] = (n >> 16) & 0xff;
     if (i + 2 < unpadded.length) {
-      if (c === undefined) throw new Error('Dữ liệu ảnh không hợp lệ (base64).');
+      if (c === undefined)
+        throw new Error("Dữ liệu ảnh không hợp lệ (base64).");
       out[o++] = (n >> 8) & 0xff;
     }
     if (i + 3 < unpadded.length) {
-      if (d === undefined) throw new Error('Dữ liệu ảnh không hợp lệ (base64).');
+      if (d === undefined)
+        throw new Error("Dữ liệu ảnh không hợp lệ (base64).");
       out[o++] = n & 0xff;
     }
   }

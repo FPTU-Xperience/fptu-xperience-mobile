@@ -1,6 +1,12 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  AppState,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import ScreenLayout from "@/components/common/ScreenLayout";
 import ErrorState from "@/components/common/ErrorState";
 import ClubsCard from "@/components/profile/ClubsCard";
@@ -28,7 +34,6 @@ import {
   fetchMyCosmetics,
 } from "@/services/rewards";
 import { availableAvatarFrames } from "@/components/profile/avatarFrames";
-import { loadLegacyAvatarFrame } from "@/services/frameState";
 import {
   ApiError,
   currentSessionGeneration,
@@ -50,6 +55,12 @@ import {
 } from "@/services/profile-certificates";
 import type { ProfileImageKind } from "@/services/profile-media";
 import type { AuthUser } from "@/types/auth";
+import {
+  editorAppearance,
+  publishArtwork,
+  type ArtworkCapture,
+} from "@/services/profile-artwork";
+import type { SelfProfileResponse } from "@/types/api";
 
 export default function ProfileScreen() {
   const { user, signOut } = useAuth();
@@ -83,6 +94,7 @@ function ProfileContent({
           : "overview";
   const [journeyRevision, setJourneyRevision] = useState(0);
   const [imageModal, setImageModal] = useState<ProfileImageKind | null>(null);
+  const editSnapshot = useRef<SelfProfileResponse | null>(null);
   const [uploadModal, setUploadModal] = useState<ProfileImageKind | null>(null);
   const [coverBadge, setCoverBadge] = useState<ProfileCertificate | null>(null);
   const [appearanceDraft, setAppearanceDraft] =
@@ -104,7 +116,7 @@ function ProfileContent({
     const saved = await fetchAvatarFrame();
     return {
       ...saved,
-      displayId: saved.frameId ?? (await loadLegacyAvatarFrame(user.id)),
+      displayId: saved.frameId ?? "none",
     };
   }, [user.id]);
   const certificates = useApiState(fetchCertificateDisplay, [user.id]);
@@ -158,6 +170,17 @@ function ProfileContent({
       }
     }, [refresh, refreshFrame, refreshInventory, refreshDisplay]),
   );
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (status) => {
+      if (status === "active" && !imageModal && !uploadModal) {
+        refresh();
+        refreshFrame();
+        refreshDisplay();
+        setDisplayDraft(null);
+      }
+    });
+    return () => subscription.remove();
+  }, [imageModal, uploadModal, refresh, refreshFrame, refreshDisplay]);
   const saveDisplay = async (changes: DisplayChanges) => {
     if (displayLock.current || !display) return false;
     const generation = currentSessionGeneration();
@@ -214,14 +237,22 @@ function ProfileContent({
     next: ProfileAppearance,
     nextFrame: string,
     decoration: DisplayChanges,
+    captures: ArtworkCapture,
   ) => {
     const generation = currentSessionGeneration();
+    const snapshot = editSnapshot.current || state.data?.selfProfile;
+    if (!snapshot || !imageModal)
+      throw new Error("Chưa tải được hồ sơ chuẩn để lưu thiết kế.");
     if (Object.keys(decoration).length && !display)
       throw new Error("Chưa tải được trang trí chứng chỉ. Hãy thử tải lại.");
     if (imageModal === "avatar" && nextFrame !== frameId) {
       if (!frames.data)
         throw new Error("Chưa tải được tùy chọn khung. Hãy thử lại.");
-      const saved = await equipAvatarFrame(nextFrame, frames.data.version);
+      const freshFrame = await fetchAvatarFrame();
+      const saved =
+        freshFrame.frameId === nextFrame
+          ? freshFrame
+          : await equipAvatarFrame(nextFrame, freshFrame.version);
       if (generation !== currentSessionGeneration())
         throw new Error("Phiên đăng nhập đã thay đổi.");
       if (saved.frameId !== nextFrame)
@@ -234,10 +265,35 @@ function ProfileContent({
       );
     if (generation !== currentSessionGeneration())
       throw new Error("Phiên đăng nhập đã thay đổi.");
+    const oldEntry = snapshot.profile.artwork?.[imageModal];
+    const oldUrl =
+      imageModal === "avatar"
+        ? snapshot.profile.avatarUrl
+        : snapshot.profile.coverImageUrl;
+    const sourceUrl =
+      oldEntry?.editor.client === "mobile"
+        ? oldEntry.sourceUrl || null
+        : oldUrl;
+    try {
+      await publishArtwork(
+        user.id,
+        imageModal,
+        next,
+        captures,
+        snapshot,
+        nextFrame,
+        sourceUrl,
+      );
+    } catch (issue) {
+      frames.retry();
+      certificates.retry();
+      throw issue;
+    }
     await writeProfilePreference(user.id, "appearance", next);
     if (generation === currentSessionGeneration()) {
       setAppearanceDraft(next);
       setFeedback("");
+      state.retry();
     }
   };
   const openDesign = (kind: ProfileImageKind) => {
@@ -246,6 +302,7 @@ function ProfileContent({
       return;
     }
     setCoverBadge(null);
+    editSnapshot.current = state.data?.selfProfile || null;
     setImageModal(kind);
   };
   const selectTab = (target: ProfileTab) =>
@@ -274,6 +331,7 @@ function ProfileContent({
               preferences.data ? () => openDesign("cover") : undefined
             }
             frame={frame}
+            equippedFrameId={frameId}
             appearance={appearance}
             display={display}
             shapeAssetUri={
@@ -283,6 +341,7 @@ function ProfileContent({
             }
           />
           <ProfileTabs selected={tab} onSelect={selectTab} />
+          {!feed.user.artwork?.cover && preferences.data && (appearance.coverTitle !== DEFAULT_PROFILE_APPEARANCE.coverTitle || appearance.coverMode !== DEFAULT_PROFILE_APPEARANCE.coverMode || appearance.coverColor !== DEFAULT_PROFILE_APPEARANCE.coverColor) && <View style={s.notice}><Text style={p.body}>Thiết kế ảnh bìa cũ còn trên thiết bị này. Mở “Ảnh bìa” và lưu để đồng bộ lên tài khoản.</Text></View>}
           {preferences.error && (
             <ErrorState
               compact
@@ -374,8 +433,25 @@ function ProfileContent({
         <ProfileDesignModal
           key={`${user.id}:${imageModal}`}
           kind={imageModal}
-          user={feed.user}
-          appearance={appearance}
+          user={{
+            ...feed.user,
+            avatarUrl:
+              feed.user.artwork?.avatar?.editor.client === "mobile"
+                ? feed.user.artwork.avatar.sourceUrl
+                : feed.user.avatarUrl,
+            coverImageUrl:
+              feed.user.artwork?.cover?.editor.client === "mobile"
+                ? feed.user.artwork.cover.sourceUrl
+                : feed.user.coverImageUrl,
+          }}
+          appearance={editorAppearance(
+            appearance,
+            feed.user.artwork,
+            imageModal,
+            imageModal === "avatar"
+              ? feed.user.avatarUrl
+              : feed.user.coverImageUrl,
+          )}
           inventory={inventory.data}
           resourceError={inventory.error || frames.error || certificates.error}
           onRetryResources={() => {

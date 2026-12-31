@@ -20,6 +20,7 @@ export interface ProfileUser {
   coverImageUrl?: string | null;
   /** Ảnh cá nhân thật (null khi chưa có) — Phase 2 render bằng expo-image. */
   avatarUrl?: string | null;
+  artwork?: import('@/services/profile-artwork').ProfileArtwork | null;
 }
 
 export interface ProfileStat {

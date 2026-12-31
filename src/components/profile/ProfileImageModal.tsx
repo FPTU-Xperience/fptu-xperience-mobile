@@ -13,7 +13,7 @@
 // (file:// — expo-image đọc trực tiếp) thay vì nhúng data URI 5MB vào JSX.
 //
 // Khung (Phase 6a, chỉ kind='avatar'): tab "Khung" hiển thị AvatarFramePicker
-// (chọn/equip khung — lưu device-local, server-backed ownership). Nút "Đổi
+// (chọn/equip khung — lưu trên tài khoản, server-backed ownership). Nút "Đổi
 // khung" mở RewardsSheet (6b). Không đụng ảnh (flow save độc lập).
 
 import { useState } from 'react';
@@ -48,7 +48,7 @@ import type { AuthUser } from '@/types/auth';
 import type { SelfProfileResponse, CosmeticInventoryPage } from '@/types/api';
 import AvatarFramePicker from '@/components/profile/AvatarFramePicker';
 import ErrorState from '@/components/common/ErrorState';
-import { getApiErrorMessage } from '@/services/apiClient';
+import { getApiErrorMessage, currentSessionGeneration } from '@/services/apiClient';
 
 type Props = {
   visible: boolean;
@@ -173,6 +173,8 @@ export default function ProfileImageModal({
 
   const save = async () => {
     if (!asset || !asset.base64 || !user || busy) return;
+    const generation = currentSessionGeneration();
+    const guard = () => { if (generation !== currentSessionGeneration()) throw new Error('Phiên đăng nhập đã thay đổi.'); };
     setError(null);
 
     const mimeType = asset.mimeType || 'image/jpeg';
@@ -181,9 +183,11 @@ export default function ProfileImageModal({
     try {
       setStage('intent');
       const intent = await createUploadIntent(kind, user.id, mimeType, bytes.length);
+      guard();
 
       setStage('upload');
       await putUploadFile(intent, bytes, mimeType);
+      guard();
 
       setStage('patch');
       await saveProfileImage({
@@ -193,6 +197,7 @@ export default function ProfileImageModal({
         version: selfProfile?.version ?? null,
         editableFields: selfProfile?.editableFields ?? null,
       });
+      guard();
 
       reset();
       onSaved();

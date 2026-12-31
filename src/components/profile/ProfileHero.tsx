@@ -14,6 +14,7 @@ type Props = {
   onChangeCover?: () => void;
   onChangeAvatar?: () => void;
   frame?: FrameItem | null;
+  equippedFrameId?: string;
   appearance?: ProfileAppearance;
   display?: CertificateDisplay | null;
   shapeAssetUri?: string | null;
@@ -24,10 +25,12 @@ export default function ProfileHero({
   onChangeCover,
   onChangeAvatar,
   frame,
+  equippedFrameId,
   appearance = DEFAULT_PROFILE_APPEARANCE,
   display,
   shapeAssetUri,
 }: Props) {
+  const avatarArt = user.artwork?.avatar;
   return (
     <View style={s.hero}>
       <ProfileCoverArt
@@ -35,6 +38,7 @@ export default function ProfileHero({
         appearance={appearance}
         display={display}
         shapeAssetUri={shapeAssetUri}
+        published
       />
       <Pressable
         accessibilityRole="button"
@@ -54,6 +58,19 @@ export default function ProfileHero({
             appearance={appearance}
             frame={frame}
             display={display}
+            published
+            publishedShape={
+              avatarArt && avatarArt.publishedUrl === user.avatarUrl
+                ? avatarArt.shape
+                : "circle"
+            }
+            frameOverlay={
+              avatarArt &&
+              avatarArt.publishedUrl === user.avatarUrl &&
+              avatarArt.frameOverlay?.frameId === equippedFrameId
+                ? avatarArt.frameOverlay
+                : null
+            }
           />
           <Pressable
             accessibilityRole="button"
